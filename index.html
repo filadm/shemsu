@@ -28,7 +28,7 @@
     --bg: #f4ebdb;
     --card: #fffaf1;
     --radius: 14px;
-    --tibeb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Crect width='16' height='14' fill='%23f3e2c0'/%3E%3Crect width='16' height='1.6' fill='%235a3726'/%3E%3Crect y='12.4' width='16' height='1.6' fill='%235a3726'/%3E%3Cpath d='M0 11L4 3L8 11Z' fill='%23d49a2a'/%3E%3Cpath d='M8 11L12 3L16 11Z' fill='%23a8532f'/%3E%3Cpath d='M4 3L8 11L12 3Z' fill='%23f3e2c0'/%3E%3Ccircle cx='8' cy='5' r='0.9' fill='%235a3726'/%3E%3Ccircle cx='0' cy='5' r='0.9' fill='%235a3726'/%3E%3Ccircle cx='16' cy='5' r='0.9' fill='%235a3726'/%3E%3C/svg%3E");
+    --tibeb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='16'%3E%3Crect width='20' height='16' fill='%23f3e2c0'/%3E%3Crect width='20' height='1.4' fill='%235a3726'/%3E%3Crect y='14.6' width='20' height='1.4' fill='%235a3726'/%3E%3Cpath d='M0 8L10 2.2L20 8L10 13.8Z' fill='none' stroke='%23d49a2a' stroke-width='0.9'/%3E%3Crect x='9.45' y='4.6' width='1.1' height='6.8' fill='%235a3726'/%3E%3Crect x='6.6' y='7.45' width='6.8' height='1.1' fill='%235a3726'/%3E%3Cpath d='M10 3.2L11.2 4.4L10 5.6000000000000005L8.8 4.4Z' fill='%23a8532f'/%3E%3Cpath d='M10 10.4L11.2 11.6L10 12.799999999999999L8.8 11.6Z' fill='%23a8532f'/%3E%3Cpath d='M6.4 6.8L7.6000000000000005 8L6.4 9.2L5.2 8Z' fill='%23a8532f'/%3E%3Cpath d='M13.6 6.8L14.799999999999999 8L13.6 9.2L12.4 8Z' fill='%23a8532f'/%3E%3Cpath d='M10 6.9L11.1 8L10 9.1L8.9 8Z' fill='%23d49a2a'/%3E%3Ccircle cx='0' cy='8' r='0.9' fill='%235a3726'/%3E%3Ccircle cx='20' cy='8' r='0.9' fill='%235a3726'/%3E%3C/svg%3E");
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -393,7 +393,7 @@
     text-align: center;
   }
 
-  /* ================= Traditional theme (mesob weave band / coffee ceremony palette) ================= */
+  /* ================= Traditional theme (meskel cross lattice band / coffee ceremony palette) ================= */
   h1, h2, .balance-card .amount, .summary .value { font-family: 'Noto Serif Ethiopic', 'Abyssinica SIL', 'Nyala', serif; }
   header {
     background: var(--coffee);
@@ -401,19 +401,19 @@
     padding-bottom: 16px;
   }
   header::after {
-    content: ''; position: absolute; left: 0; right: 0; bottom: -16px; height: 16px;
-    background: var(--tibeb) repeat-x left center / auto 16px;
+    content: ''; position: absolute; left: 0; right: 0; bottom: -22px; height: 22px;
+    background: var(--tibeb) repeat-x left center / auto 22px;
     box-shadow: 0 3px 6px rgba(58,35,23,0.18);
   }
   header h1 { color: var(--gold-light); letter-spacing: 0.3px; }
   header .sub { color: #e6cfa6; opacity: 1; font-family: 'Noto Sans Ethiopic', sans-serif; }
   .icon-btn { background: rgba(227,167,47,0.16); color: var(--gold-light); border: 1px solid rgba(227,167,47,0.35); }
-  main { padding-top: 30px; padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
+  main { padding-top: 36px; padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
 
   .summary, .balance-card {
     border: 1px solid var(--line);
-    background: var(--card) var(--tibeb) repeat-x left top / auto 13px;
-    padding-top: 26px;
+    background: var(--card) var(--tibeb) repeat-x left top / auto 18px;
+    padding-top: 30px;
     box-shadow: 0 2px 6px rgba(58,35,23,0.07);
   }
   .summary > div + div { border-left: 1px dashed var(--line); }
@@ -443,8 +443,8 @@
 
   nav { background: var(--card); border-top: none; }
   nav::before {
-    content: ''; position: absolute; left: 0; right: 0; top: -13px; height: 13px;
-    background: var(--tibeb) repeat-x left center / auto 13px;
+    content: ''; position: absolute; left: 0; right: 0; top: -18px; height: 18px;
+    background: var(--tibeb) repeat-x left center / auto 18px;
   }
   nav button.active { color: var(--coffee); }
 
@@ -455,8 +455,8 @@
   .section-title::before { content: '✦ '; color: var(--gold); }
 
   .sheet {
-    background: var(--card) var(--tibeb) repeat-x left top / auto 15px;
-    padding-top: 32px;
+    background: var(--card) var(--tibeb) repeat-x left top / auto 20px;
+    padding-top: 36px;
   }
   .field input, .field textarea { background: #fff; border-color: var(--line); }
   .field input:focus, .field textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(227,167,47,0.2); outline: none; }
