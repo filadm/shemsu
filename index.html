@@ -3,29 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a7d4f">
+<meta name="theme-color" content="#3a2317">
 <title>ሸምሱ — የሱቅ ረዳት</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Noto+Serif+Ethiopic:wght@700&display=swap">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root {
-    --green: #0a7d4f;
-    --green-dark: #075e3b;
-    --green-light: #e6f4ee;
-    --red: #c0392b;
-    --red-light: #fdecea;
-    --ink: #1c2321;
-    --muted: #6b7a74;
-    --line: #e3e8e6;
-    --bg: #f5f7f6;
-    --card: #ffffff;
+    --green: #1f7a3f;
+    --green-dark: #155a2d;
+    --green-light: #e8f1e3;
+    --red: #b8322a;
+    --red-light: #fbe8e1;
+    --gold: #e3a72f;
+    --gold-light: #fbefd2;
+    --coffee: #3a2317;
+    --coffee-2: #5a3726;
+    --ink: #2b1d14;
+    --muted: #7a6656;
+    --line: #eadcc4;
+    --bg: #f4ebdb;
+    --card: #fffaf1;
     --radius: 14px;
+    --tibeb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='14'%3E%3Crect width='36' height='14' fill='%23fbf1dc'/%3E%3Crect width='36' height='2' fill='%231f7a3f'/%3E%3Crect y='2' width='36' height='1' fill='%23e3a72f'/%3E%3Crect y='11' width='36' height='1' fill='%23e3a72f'/%3E%3Crect y='12' width='36' height='2' fill='%23b8322a'/%3E%3Cpath d='M6 3.5l3.5 3.5-3.5 3.5-3.5-3.5z' fill='%23e3a72f'/%3E%3Cpath d='M18 3.5l3.5 3.5-3.5 3.5-3.5-3.5z' fill='%231f7a3f'/%3E%3Cpath d='M30 3.5l3.5 3.5-3.5 3.5-3.5-3.5z' fill='%23b8322a'/%3E%3Cpath d='M12 5.5l1.5 1.5-1.5 1.5-1.5-1.5zM24 5.5l1.5 1.5-1.5 1.5-1.5-1.5zM0 5.5l1.5 1.5-1.5 1.5-1.5-1.5zM36 5.5l1.5 1.5-1.5 1.5-1.5-1.5z' fill='%233a2317'/%3E%3C/svg%3E");
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body {
-    font-family: 'Noto Sans Ethiopic', 'Abyssinica SIL', 'Nyala', system-ui, sans-serif;
+    font-family: 'Noto Sans Ethiopic', 'Abyssinica SIL', 'Nyala', 'Kefa', system-ui, sans-serif;
     background: var(--bg);
     color: var(--ink);
     -webkit-tap-highlight-color: transparent;
@@ -384,6 +392,78 @@
     max-width: 90%;
     text-align: center;
   }
+
+  /* ================= Traditional theme (ጥበብ / coffee ceremony palette) ================= */
+  h1, h2, .balance-card .amount, .summary .value { font-family: 'Noto Serif Ethiopic', 'Abyssinica SIL', 'Nyala', serif; }
+  header {
+    background: var(--coffee);
+    background-image: radial-gradient(circle at 85% -40%, rgba(227,167,47,0.28), transparent 60%);
+    padding-bottom: 16px;
+  }
+  header::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -16px; height: 16px;
+    background: var(--tibeb) repeat-x left center / auto 16px;
+    box-shadow: 0 3px 6px rgba(58,35,23,0.18);
+  }
+  header h1 { color: var(--gold-light); letter-spacing: 0.3px; }
+  header .sub { color: #e6cfa6; opacity: 1; font-family: 'Noto Sans Ethiopic', sans-serif; }
+  .icon-btn { background: rgba(227,167,47,0.16); color: var(--gold-light); border: 1px solid rgba(227,167,47,0.35); }
+  main { padding-top: 30px; padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
+
+  .summary, .balance-card {
+    border: 1px solid var(--line);
+    background: var(--card) var(--tibeb) repeat-x left top / auto 13px;
+    padding-top: 26px;
+    box-shadow: 0 2px 6px rgba(58,35,23,0.07);
+  }
+  .summary > div + div { border-left: 1px dashed var(--line); }
+  .summary .label, .balance-card .label { color: var(--muted); }
+
+  .searchbar input { border-color: var(--line); background: var(--card); }
+  .searchbar input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(227,167,47,0.2); }
+
+  .customer {
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--gold);
+    box-shadow: 0 1px 3px rgba(58,35,23,0.06);
+  }
+  .customer:active { background: var(--gold-light); }
+  .avatar {
+    background: var(--gold-light); color: var(--coffee);
+    border: 2px solid var(--gold);
+    font-family: 'Noto Serif Ethiopic', serif;
+  }
+
+  .fab {
+    background: var(--green);
+    border: 2px solid var(--gold);
+    box-shadow: 0 6px 14px rgba(31,122,63,0.35);
+  }
+  .fab:active { background: var(--green-dark); }
+
+  nav { background: var(--card); border-top: none; }
+  nav::before {
+    content: ''; position: absolute; left: 0; right: 0; top: -13px; height: 13px;
+    background: var(--tibeb) repeat-x left center / auto 13px;
+  }
+  nav button.active { color: var(--coffee); }
+
+  .btn-credit { background: var(--red-light); color: var(--red); border: 1px solid #f0c9bd !important; }
+  .btn-pay { background: var(--green-light); color: var(--green); border: 1px solid #c6dcc0 !important; }
+  .txn { border: 1px solid var(--line); box-shadow: none; }
+  .section-title { color: var(--coffee-2); }
+  .section-title::before { content: '✦ '; color: var(--gold); }
+
+  .sheet {
+    background: var(--card) var(--tibeb) repeat-x left top / auto 15px;
+    padding-top: 32px;
+  }
+  .field input, .field textarea { background: #fff; border-color: var(--line); }
+  .field input:focus, .field textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(227,167,47,0.2); outline: none; }
+  .notice.tip { background: var(--gold-light); color: var(--coffee); border-color: #efd9a6; }
+  .notice.tip .n-btn { background: var(--coffee); }
+  .notice.tip .n-btn.ghost { background: transparent; }
+  .toast { background: var(--coffee); color: var(--gold-light); }
 </style>
 </head>
 <body>
