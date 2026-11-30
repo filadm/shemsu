@@ -1,9 +1,9 @@
 // Offline-first service worker: cache the app shell, serve from cache, refresh in background.
-const CACHE = 'shemsu-v3';
+const CACHE = 'shemsu-v4';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
     caches.match(e.request).then((cached) => {
-      const fetched = fetch(e.request)
+      const fetched = fetch(e.request, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
