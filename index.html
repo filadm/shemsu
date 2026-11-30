@@ -129,8 +129,8 @@
     flex-shrink: 0;
   }
   .customer .info { flex: 1; text-align: left; min-width: 0; }
-  .customer .name { font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .customer .meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .customer .name { display: block; font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .customer .meta { display: block; font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
   .customer .balance { font-weight: 700; font-size: 1rem; text-align: right; flex-shrink: 0; }
   .balance.owed { color: var(--red); }
   .balance.clear { color: var(--green); }
@@ -736,7 +736,7 @@ function openMenu() {
       const now = new Date();
       a.download = `shemsu-backup-${now.toISOString().slice(0, 10)}.json`;
       a.click();
-      URL.revokeObjectURL(a.href);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       closeSheet();
       toast('መጠባበቂያ ወርዷል ✓');
     };
