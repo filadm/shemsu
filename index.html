@@ -393,6 +393,26 @@
     text-align: center;
   }
 
+  /* ---------- Quick amounts, undo, tappable history ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 20px; padding: 9px 14px; font-family: inherit; font-size: 0.98rem;
+    font-weight: 600; cursor: pointer; min-width: 58px;
+  }
+  .chip:active { background: var(--gold-light); }
+  .chip.full { background: var(--green-light); color: var(--green); border-color: #c6dcc0; flex-basis: 100%; }
+  .chip.clear { color: var(--muted); font-weight: 500; min-width: 0; }
+  .field input[name=amount] { font-size: 1.5rem; font-weight: 700; padding: 12px 14px; }
+  .toast { display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 32px); }
+  .toast .undo {
+    background: none; border: none; color: var(--gold); font-family: inherit;
+    font-size: 0.9rem; font-weight: 700; cursor: pointer; padding: 2px 4px;
+  }
+  button.txn { width: 100%; text-align: left; font-family: inherit; color: inherit; cursor: pointer; }
+  button.txn:active { background: var(--gold-light); }
+  .hint { font-size: 0.75rem; color: var(--muted); text-align: center; margin: 2px 0 10px; }
+
   /* ================= Traditional theme (diamond lattice band / coffee ceremony palette) ================= */
   h1, h2, .balance-card .amount, .summary .value { font-family: 'Noto Serif Ethiopic', 'Abyssinica SIL', 'Nyala', serif; }
   header {
@@ -630,15 +650,15 @@ function renderCustomerView() {
 
   const txnHtml = txns.length
     ? txns.map((t) => `
-        <div class="txn ${t.type}">
+        <button class="txn ${t.type}" data-txn="${t.id}">
           <span class="tag">${t.type === 'credit' ? '🛒' : '💵'}</span>
           <span class="txn-info">
-            <div class="txn-title">${t.type === 'credit' ? 'ዱቤ ወስዷል' : 'ክፍያ ከፍሏል'}</div>
-            <div class="txn-date">${esc(formatEthiopianDate(t.date))}</div>
-            ${t.note ? `<div class="txn-note">${esc(t.note)}</div>` : ''}
+            <span class="txn-title" style="display:block">${t.type === 'credit' ? 'ዱቤ ወስዷል' : 'ክፍያ ከፍሏል'}</span>
+            <span class="txn-date" style="display:block">${esc(formatEthiopianDate(t.date))}</span>
+            ${t.note ? `<span class="txn-note" style="display:block">${esc(t.note)}</span>` : ''}
           </span>
           <span class="txn-amount">${t.type === 'credit' ? '+' : '−'} ${fmtBirr(t.amount)}</span>
-        </div>`).join('')
+        </button>`).join('') + '<div class="hint">ስህተት ከገባ እንቅስቃሴውን ነክተው ማጥፋት ይችላሉ</div>'
     : `<div class="empty">ምንም እንቅስቃሴ የለም።</div>`;
 
   return `
@@ -682,6 +702,7 @@ function renderNav() {
 
 function openSheet(html, onMount) {
   closeSheet();
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
   backdrop.innerHTML = `<div class="sheet">${html}</div>`;
@@ -697,13 +718,46 @@ function closeSheet() {
   if (el) el.remove();
 }
 
-function toast(msg) {
+function toast(msg, onUndo) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
   const el = document.createElement('div');
   el.className = 'toast';
-  el.textContent = msg;
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+  if (onUndo) {
+    const b = document.createElement('button');
+    b.className = 'undo';
+    b.textContent = '↶ መልስ';
+    b.onclick = () => { el.remove(); onUndo(); };
+    el.appendChild(b);
+  }
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2200);
+  setTimeout(() => el.remove(), onUndo ? 6000 : 2200);
+}
+
+const QUICK_AMOUNTS = [10, 20, 50, 100, 200, 500];
+function chipsHtml(fullAmount) {
+  return `<div class="chips">
+    ${fullAmount > 0 ? `<button type="button" class="chip full" data-set="${fullAmount}">✓ ሙሉውን ዕዳ ከፍሏል — ${fmtBirr(fullAmount)}</button>` : ''}
+    ${QUICK_AMOUNTS.map((n) => `<button type="button" class="chip" data-add="${n}">+${n}</button>`).join('')}
+    <button type="button" class="chip clear" data-clear>✕ አጥፋ</button>
+  </div>`;
+}
+function bindChips(root, input) {
+  root.querySelectorAll('[data-add]').forEach((b) => b.onclick = () => {
+    const cur = parseFloat(input.value) || 0;
+    input.value = String(Math.round((cur + Number(b.dataset.add)) * 100) / 100);
+  });
+  root.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => { input.value = b.dataset.set; });
+  const c = root.querySelector('[data-clear]');
+  if (c) c.onclick = () => { input.value = ''; };
+}
+
+function removeTxn(id) {
+  db.transactions = db.transactions.filter((t) => t.id !== id);
+  saveData();
+  render();
 }
 
 /* ---------- Customer form ---------- */
@@ -720,6 +774,11 @@ function openCustomerForm(existing) {
         <label>ስልክ ቁጥር (አማራጭ)</label>
         <input name="phone" type="tel" maxlength="20" value="${existing ? esc(existing.phone || '') : ''}" placeholder="09…">
       </div>
+      ${existing ? '' : `<div class="field">
+        <label>ዛሬ የወሰደው ዱቤ (ብር፣ አማራጭ)</label>
+        <input name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0">
+        ${chipsHtml(0)}
+      </div>`}
       <div class="sheet-actions">
         <button type="button" class="btn-cancel" data-close>ተመለስ</button>
         <button type="submit" class="btn-primary">${existing ? 'አስቀምጥ' : 'ጨምር'}</button>
@@ -727,6 +786,7 @@ function openCustomerForm(existing) {
     </form>
   `, (root) => {
     root.querySelector('[data-close]').onclick = closeSheet;
+    if (!existing) bindChips(root, root.querySelector('[name=amount]'));
     root.querySelector('#customerForm').onsubmit = (e) => {
       e.preventDefault();
       const f = e.target;
@@ -740,9 +800,13 @@ function openCustomerForm(existing) {
       } else {
         const c = { id: uid(), name, phone, createdAt: new Date().toISOString() };
         db.customers.push(c);
+        const first = parseFloat(f.amount.value);
+        if (first > 0) {
+          db.transactions.push({ id: uid(), customerId: c.id, type: 'credit', amount: first, note: '', date: new Date().toISOString() });
+        }
         state.view = 'customer';
         state.customerId = c.id;
-        toast('ደንበኛ ተጨምሯል ✓');
+        toast(first > 0 ? `ደንበኛ ተጨምሯል፤ ${fmtBirr(first)} ዱቤ ተመዝግቧል ✓` : 'ደንበኛ ተጨምሯል ✓');
       }
       saveData();
       closeSheet();
@@ -760,7 +824,8 @@ function openTransactionForm(type) {
     <form id="txnForm">
       <div class="field">
         <label>መጠን (ብር) *</label>
-        <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00">
+        <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0">
+        ${chipsHtml(isCredit ? 0 : Math.max(0, customerBalance(state.customerId)))}
       </div>
       <div class="field">
         <label>ማስታወሻ (አማራጭ)</label>
@@ -773,13 +838,15 @@ function openTransactionForm(type) {
     </form>
   `, (root) => {
     root.querySelector('[data-close]').onclick = closeSheet;
+    bindChips(root, root.querySelector('[name=amount]'));
     root.querySelector('#txnForm').onsubmit = (e) => {
       e.preventDefault();
       const f = e.target;
       const amount = parseFloat(f.amount.value);
       if (!(amount > 0)) return;
+      const id = uid();
       db.transactions.push({
-        id: uid(),
+        id,
         customerId: state.customerId,
         type,
         amount,
@@ -789,7 +856,31 @@ function openTransactionForm(type) {
       saveData();
       closeSheet();
       render();
-      toast(isCredit ? 'ዱቤ ተመዝግቧል ✓' : 'ክፍያ ተመዝግቧል ✓');
+      toast(`${isCredit ? 'ዱቤ' : 'ክፍያ'} ${fmtBirr(amount)} ተመዝግቧል ✓`, () => { removeTxn(id); toast('ተሰርዟል'); });
+    };
+  });
+}
+
+/* ---------- Delete one entry ---------- */
+
+function openTxnDelete(id) {
+  const t = db.transactions.find((x) => x.id === id);
+  if (!t) return;
+  openSheet(`
+    <h2>ይህ ${t.type === 'credit' ? 'ዱቤ' : 'ክፍያ'} ይሰረዝ?</h2>
+    <p style="font-size:1.4rem;font-weight:700;margin-bottom:4px;">${t.type === 'credit' ? '+' : '−'} ${fmtBirr(t.amount)}</p>
+    <p style="color:var(--muted);font-size:0.85rem;">${esc(formatEthiopianDate(t.date))}${t.note ? ' · ' + esc(t.note) : ''}</p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-cancel" data-close>ተመለስ</button>
+      <button type="button" class="btn-primary red" data-confirm>አዎ፣ ሰርዝ</button>
+    </div>
+  `, (root) => {
+    root.querySelector('[data-close]').onclick = closeSheet;
+    root.querySelector('[data-confirm]').onclick = () => {
+      const copy = { ...t };
+      closeSheet();
+      removeTxn(id);
+      toast('ተሰርዟል', () => { db.transactions.push(copy); saveData(); render(); });
     };
   });
 }
@@ -1041,6 +1132,9 @@ function bindEvents() {
     'add-payment': () => openTransactionForm('payment'),
     'delete-customer': openDeleteConfirm,
   };
+  app.querySelectorAll('[data-txn]').forEach((el) => {
+    el.onclick = () => openTxnDelete(el.dataset.txn);
+  });
   app.querySelectorAll('[data-action]').forEach((el) => {
     el.onclick = actions[el.dataset.action];
   });
