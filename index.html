@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a7d4f">
+<title>ሸምሱ — የሱቅ ረዳት</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --green: #0a7d4f;
+    --green-dark: #075e3b;
+    --green-light: #e6f4ee;
+    --red: #c0392b;
+    --red-light: #fdecea;
+    --ink: #1c2321;
+    --muted: #6b7a74;
+    --line: #e3e8e6;
+    --bg: #f5f7f6;
+    --card: #ffffff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Noto Sans Ethiopic', 'Abyssinica SIL', 'Nyala', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    background: var(--green);
+    color: #fff;
+    padding: calc(env(safe-area-inset-top) + 14px) 16px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header h1 { font-size: 1.15rem; font-weight: 700; flex: 1; }
+  header .sub { font-size: 0.72rem; opacity: 0.85; display: block; font-weight: 400; }
+  .icon-btn {
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: #fff;
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .icon-btn:active { background: rgba(255,255,255,0.3); }
+
+  /* ---------- Main ---------- */
+  main { flex: 1; padding: 16px; padding-bottom: calc(env(safe-area-inset-bottom) + 84px); }
+
+  .summary {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    display: flex;
+    gap: 12px;
+  }
+  .summary > div { flex: 1; text-align: center; }
+  .summary .label { font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+  .summary .value { font-size: 1.25rem; font-weight: 700; }
+  .summary .value.owed { color: var(--red); }
+
+  .searchbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .searchbar input {
+    flex: 1;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    font-size: 1rem;
+    font-family: inherit;
+    background: var(--card);
+    outline: none;
+  }
+  .searchbar input:focus { border-color: var(--green); }
+
+  /* ---------- Customer list ---------- */
+  .customer {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    border: none;
+    width: 100%;
+    text-align: right;
+    font-family: inherit;
+  }
+  .customer:active { background: var(--green-light); }
+  .avatar {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    background: var(--green-light);
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+  .customer .info { flex: 1; text-align: left; min-width: 0; }
+  .customer .name { font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .customer .meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .customer .balance { font-weight: 700; font-size: 1rem; text-align: right; flex-shrink: 0; }
+  .balance.owed { color: var(--red); }
+  .balance.clear { color: var(--green); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 48px 24px;
+    line-height: 1.7;
+  }
+  .empty .big { font-size: 2.6rem; margin-bottom: 8px; }
+
+  /* ---------- FAB ---------- */
+  .fab {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom) + 78px);
+    right: max(16px, calc(50% - 240px + 16px));
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: 28px;
+    height: 54px;
+    padding: 0 20px;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: inherit;
+    box-shadow: 0 4px 12px rgba(10,125,79,0.4);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 9;
+  }
+  .fab:active { background: var(--green-dark); }
+
+  /* ---------- Bottom nav ---------- */
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 10;
+  }
+  nav button {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 10px 4px 12px;
+    font-family: inherit;
+    font-size: 0.72rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  nav button .nav-icon { display: block; font-size: 1.3rem; margin-bottom: 2px; }
+  nav button.active { color: var(--green); font-weight: 700; }
+  nav button:disabled { opacity: 0.45; cursor: default; }
+
+  /* ---------- Detail view ---------- */
+  .balance-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 20px 16px;
+    text-align: center;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .balance-card .label { color: var(--muted); font-size: 0.85rem; }
+  .balance-card .amount { font-size: 2rem; font-weight: 800; margin-top: 4px; }
+  .balance-card .amount.owed { color: var(--red); }
+  .balance-card .amount.clear { color: var(--green); }
+  .balance-card .phone { margin-top: 8px; }
+  .balance-card .phone a { color: var(--green); text-decoration: none; font-size: 0.9rem; }
+
+  .action-row { display: flex; gap: 10px; margin-bottom: 18px; }
+  .action-row button {
+    flex: 1;
+    border: none;
+    border-radius: var(--radius);
+    padding: 14px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .btn-credit { background: var(--red-light); color: var(--red); }
+  .btn-credit:active { background: #fadbd8; }
+  .btn-pay { background: var(--green-light); color: var(--green); }
+  .btn-pay:active { background: #d1eadf; }
+
+  .section-title {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin: 4px 2px 8px;
+    font-weight: 600;
+  }
+  .txn {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .txn .tag {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+  }
+  .txn.credit .tag { background: var(--red-light); }
+  .txn.payment .tag { background: var(--green-light); }
+  .txn .txn-info { flex: 1; min-width: 0; }
+  .txn .txn-title { font-weight: 600; font-size: 0.92rem; }
+  .txn .txn-date { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .txn .txn-note { font-size: 0.82rem; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txn .txn-amount { font-weight: 700; flex-shrink: 0; }
+  .txn.credit .txn-amount { color: var(--red); }
+  .txn.payment .txn-amount { color: var(--green); }
+
+  .danger-zone { margin-top: 24px; text-align: center; }
+  .link-btn {
+    background: none;
+    border: none;
+    font-family: inherit;
+    font-size: 0.88rem;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 10px;
+    text-decoration: underline;
+  }
+  .link-btn.danger { color: var(--red); }
+
+  /* ---------- Modal / sheet ---------- */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 20;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet {
+    background: var(--card);
+    width: 100%;
+    max-width: 480px;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 18px calc(env(safe-area-inset-bottom) + 20px);
+    animation: slideUp 0.18s ease-out;
+  }
+  @keyframes slideUp { from { transform: translateY(40%); opacity: 0.6; } to { transform: none; opacity: 1; } }
+  .sheet h2 { font-size: 1.05rem; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field textarea {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 1.05rem;
+    font-family: inherit;
+    outline: none;
+    background: #fff;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--green); }
+  .field input[type=number] { font-size: 1.3rem; font-weight: 700; }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .sheet-actions button {
+    flex: 1;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 1rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .btn-primary { background: var(--green); color: #fff; }
+  .btn-primary:active { background: var(--green-dark); }
+  .btn-primary.red { background: var(--red); }
+  .btn-cancel { background: var(--bg); color: var(--ink); }
+
+  /* ---------- Menu sheet ---------- */
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    padding: 15px 4px;
+    font-family: inherit;
+    font-size: 0.98rem;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+  }
+  .menu-item:last-of-type { border-bottom: none; }
+  .menu-item .mi-icon { font-size: 1.2rem; width: 28px; text-align: center; }
+  .menu-item .mi-sub { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+  .toast {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom) + 140px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 22px;
+    font-size: 0.88rem;
+    z-index: 30;
+    animation: slideUp 0.18s ease-out;
+    max-width: 90%;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+
+/* ================= Ethiopian calendar ================= */
+
+const ET_MONTHS = ['መስከረም','ጥቅምት','ኅዳር','ታኅሣሥ','ጥር','የካቲት','መጋቢት','ሚያዝያ','ግንቦት','ሰኔ','ሐምሌ','ነሐሴ','ጳጉሜን'];
+const ET_DAYS = ['እሑድ','ሰኞ','ማክሰኞ','ረቡዕ','ሐሙስ','ዓርብ','ቅዳሜ'];
+
+function gregorianToJDN(y, m, d) {
+  const a = Math.floor((14 - m) / 12);
+  const yy = y + 4800 - a;
+  const mm = m + 12 * a - 3;
+  return d + Math.floor((153 * mm + 2) / 5) + 365 * yy +
+    Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+}
+
+// Amete Mihret era offset
+function jdnToEthiopian(jdn) {
+  const r = (jdn - 1723856) % 1461;
+  const n = (r % 365) + 365 * Math.floor(r / 1460);
+  const year = 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460);
+  const month = Math.floor(n / 30) + 1;
+  const day = (n % 30) + 1;
+  return { year, month, day };
+}
+
+function formatEthiopianDate(isoString) {
+  const dt = new Date(isoString);
+  const et = jdnToEthiopian(gregorianToJDN(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()));
+  const time = dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return `${ET_DAYS[dt.getDay()]}፣ ${ET_MONTHS[et.month - 1]} ${et.day} ${et.year} ዓ.ም — ${time}`;
+}
+
+function todayEthiopian() {
+  const dt = new Date();
+  const et = jdnToEthiopian(gregorianToJDN(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()));
+  return `${ET_MONTHS[et.month - 1]} ${et.day}፣ ${et.year} ዓ.ም`;
+}
+
+/* ================= Storage ================= */
+
+const STORE_KEY = 'shemsu-data-v1';
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (Array.isArray(data.customers) && Array.isArray(data.transactions)) return data;
+    }
+  } catch (e) { /* corrupt store — start fresh below */ }
+  return { customers: [], transactions: [] };
+}
+
+function saveData() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(db));
+}
+
+let db = loadData();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ================= Domain helpers ================= */
+
+const birr = new Intl.NumberFormat('en-ET', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const fmtBirr = (n) => `${birr.format(n)} ብር`;
+
+function customerBalance(customerId) {
+  return db.transactions.reduce((sum, t) => {
+    if (t.customerId !== customerId) return sum;
+    return sum + (t.type === 'credit' ? t.amount : -t.amount);
+  }, 0);
+}
+
+function customerLastActivity(customerId) {
+  let last = null;
+  for (const t of db.transactions) {
+    if (t.customerId === customerId && (!last || t.date > last)) last = t.date;
+  }
+  return last;
+}
+
+function totalOutstanding() {
+  return db.customers.reduce((sum, c) => sum + Math.max(0, customerBalance(c.id)), 0);
+}
+
+/* ================= App state & rendering ================= */
+
+const state = { view: 'home', customerId: null, search: '' };
+const app = document.getElementById('app');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function render() {
+  app.innerHTML = state.view === 'customer' ? renderCustomerView() : renderHomeView();
+  bindEvents();
+}
+
+/* ---------- Home ---------- */
+
+function renderHomeView() {
+  const q = state.search.trim().toLowerCase();
+  const customers = db.customers
+    .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.phone || '').includes(q))
+    .map((c) => ({ ...c, balance: customerBalance(c.id), last: customerLastActivity(c.id) }))
+    .sort((a, b) => b.balance - a.balance || (b.last || '').localeCompare(a.last || ''));
+
+  const debtors = db.customers.filter((c) => customerBalance(c.id) > 0).length;
+
+  const listHtml = customers.length
+    ? customers.map((c) => `
+        <button class="customer" data-open="${c.id}">
+          <span class="avatar">${esc(c.name.charAt(0))}</span>
+          <span class="info">
+            <span class="name">${esc(c.name)}</span>
+            <span class="meta">${c.last ? esc(formatEthiopianDate(c.last)) : 'ምንም እንቅስቃሴ የለም'}</span>
+          </span>
+          <span class="balance ${c.balance > 0 ? 'owed' : 'clear'}">${c.balance > 0 ? fmtBirr(c.balance) : '✓ ተከፍሏል'}</span>
+        </button>`).join('')
+    : `<div class="empty">
+         <div class="big">📒</div>
+         ${q ? 'ምንም ደንበኛ አልተገኘም።' : 'እስካሁን ደንበኛ የለም።<br>“አዲስ ደንበኛ” የሚለውን በመንካት ይጀምሩ።'}
+       </div>`;
+
+  return `
+    <header>
+      <h1>ሸምሱ <span class="sub">${todayEthiopian()}</span></h1>
+      <button class="icon-btn" data-action="menu" aria-label="ምናሌ">☰</button>
+    </header>
+    <main>
+      <div class="summary">
+        <div>
+          <div class="label">ጠቅላላ ያልተከፈለ ዱቤ</div>
+          <div class="value owed">${fmtBirr(totalOutstanding())}</div>
+        </div>
+        <div>
+          <div class="label">ዱቤ ያለባቸው ደንበኞች</div>
+          <div class="value">${debtors}</div>
+        </div>
+      </div>
+      <div class="searchbar">
+        <input id="search" type="search" placeholder="ደንበኛ ይፈልጉ…" value="${esc(state.search)}">
+      </div>
+      ${listHtml}
+    </main>
+    <button class="fab" data-action="add-customer">＋ አዲስ ደንበኛ</button>
+    ${renderNav()}`;
+}
+
+/* ---------- Customer detail ---------- */
+
+function renderCustomerView() {
+  const c = db.customers.find((x) => x.id === state.customerId);
+  if (!c) { state.view = 'home'; return renderHomeView(); }
+  const balance = customerBalance(c.id);
+  const txns = db.transactions
+    .filter((t) => t.customerId === c.id)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const txnHtml = txns.length
+    ? txns.map((t) => `
+        <div class="txn ${t.type}">
+          <span class="tag">${t.type === 'credit' ? '🛒' : '💵'}</span>
+          <span class="txn-info">
+            <div class="txn-title">${t.type === 'credit' ? 'ዱቤ ወስዷል' : 'ክፍያ ከፍሏል'}</div>
+            <div class="txn-date">${esc(formatEthiopianDate(t.date))}</div>
+            ${t.note ? `<div class="txn-note">${esc(t.note)}</div>` : ''}
+          </span>
+          <span class="txn-amount">${t.type === 'credit' ? '+' : '−'} ${fmtBirr(t.amount)}</span>
+        </div>`).join('')
+    : `<div class="empty">ምንም እንቅስቃሴ የለም።</div>`;
+
+  return `
+    <header>
+      <button class="icon-btn" data-action="back" aria-label="ተመለስ">←</button>
+      <h1>${esc(c.name)}</h1>
+      <button class="icon-btn" data-action="edit-customer" aria-label="አርትዕ">✎</button>
+    </header>
+    <main>
+      <div class="balance-card">
+        <div class="label">${balance > 0 ? 'ያልተከፈለ ዱቤ' : 'ዱቤ የለም'}</div>
+        <div class="amount ${balance > 0 ? 'owed' : 'clear'}">${fmtBirr(Math.abs(balance))}</div>
+        ${balance < 0 ? '<div class="label">(ትርፍ ክፍያ አለ)</div>' : ''}
+        ${c.phone ? `<div class="phone"><a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a></div>` : ''}
+      </div>
+      <div class="action-row">
+        <button class="btn-credit" data-action="add-credit">＋ ዱቤ ጨምር</button>
+        <button class="btn-pay" data-action="add-payment">✓ ክፍያ ተቀበል</button>
+      </div>
+      <div class="section-title">የእንቅስቃሴ ታሪክ</div>
+      ${txnHtml}
+      <div class="danger-zone">
+        <button class="link-btn danger" data-action="delete-customer">ደንበኛውን ሰርዝ</button>
+      </div>
+    </main>
+    ${renderNav()}`;
+}
+
+/* ---------- Bottom nav ---------- */
+
+function renderNav() {
+  return `
+    <nav>
+      <button class="active"><span class="nav-icon">📒</span>ዱቤ</button>
+      <button disabled title="በቅርብ ቀን"><span class="nav-icon">📦</span>እቃ (በቅርቡ)</button>
+      <button disabled title="በቅርብ ቀን"><span class="nav-icon">📊</span>ሽያጭ (በቅርቡ)</button>
+    </nav>`;
+}
+
+/* ================= Sheets (modals) ================= */
+
+function openSheet(html, onMount) {
+  closeSheet();
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sheet-backdrop';
+  backdrop.innerHTML = `<div class="sheet">${html}</div>`;
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeSheet(); });
+  document.body.appendChild(backdrop);
+  if (onMount) onMount(backdrop);
+  const first = backdrop.querySelector('input, textarea');
+  if (first) first.focus();
+}
+
+function closeSheet() {
+  const el = document.querySelector('.sheet-backdrop');
+  if (el) el.remove();
+}
+
+function toast(msg) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+/* ---------- Customer form ---------- */
+
+function openCustomerForm(existing) {
+  openSheet(`
+    <h2>${existing ? 'ደንበኛ አርትዕ' : 'አዲስ ደንበኛ'}</h2>
+    <form id="customerForm">
+      <div class="field">
+        <label>ስም *</label>
+        <input name="name" required maxlength="60" value="${existing ? esc(existing.name) : ''}" placeholder="ለምሳሌ፦ አበበ ከበደ">
+      </div>
+      <div class="field">
+        <label>ስልክ ቁጥር (አማራጭ)</label>
+        <input name="phone" type="tel" maxlength="20" value="${existing ? esc(existing.phone || '') : ''}" placeholder="09…">
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn-cancel" data-close>ተመለስ</button>
+        <button type="submit" class="btn-primary">${existing ? 'አስቀምጥ' : 'ጨምር'}</button>
+      </div>
+    </form>
+  `, (root) => {
+    root.querySelector('[data-close]').onclick = closeSheet;
+    root.querySelector('#customerForm').onsubmit = (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const name = f.name.value.trim();
+      if (!name) return;
+      const phone = f.phone.value.trim();
+      if (existing) {
+        existing.name = name;
+        existing.phone = phone;
+        toast('ተስተካክሏል ✓');
+      } else {
+        const c = { id: uid(), name, phone, createdAt: new Date().toISOString() };
+        db.customers.push(c);
+        state.view = 'customer';
+        state.customerId = c.id;
+        toast('ደንበኛ ተጨምሯል ✓');
+      }
+      saveData();
+      closeSheet();
+      render();
+    };
+  });
+}
+
+/* ---------- Transaction form ---------- */
+
+function openTransactionForm(type) {
+  const isCredit = type === 'credit';
+  openSheet(`
+    <h2>${isCredit ? '＋ ዱቤ ጨምር' : '✓ ክፍያ ተቀበል'}</h2>
+    <form id="txnForm">
+      <div class="field">
+        <label>መጠን (ብር) *</label>
+        <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00">
+      </div>
+      <div class="field">
+        <label>ማስታወሻ (አማራጭ)</label>
+        <input name="note" maxlength="120" placeholder="${isCredit ? 'ለምሳሌ፦ 2 ኪሎ ስኳር፣ ዘይት' : 'ለምሳሌ፦ በጥሬ ገንዘብ'}">
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn-cancel" data-close>ተመለስ</button>
+        <button type="submit" class="btn-primary ${isCredit ? 'red' : ''}">${isCredit ? 'ዱቤ መዝግብ' : 'ክፍያ መዝግብ'}</button>
+      </div>
+    </form>
+  `, (root) => {
+    root.querySelector('[data-close]').onclick = closeSheet;
+    root.querySelector('#txnForm').onsubmit = (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const amount = parseFloat(f.amount.value);
+      if (!(amount > 0)) return;
+      db.transactions.push({
+        id: uid(),
+        customerId: state.customerId,
+        type,
+        amount,
+        note: f.note.value.trim(),
+        date: new Date().toISOString(),
+      });
+      saveData();
+      closeSheet();
+      render();
+      toast(isCredit ? 'ዱቤ ተመዝግቧል ✓' : 'ክፍያ ተመዝግቧል ✓');
+    };
+  });
+}
+
+/* ---------- Delete confirm ---------- */
+
+function openDeleteConfirm() {
+  const c = db.customers.find((x) => x.id === state.customerId);
+  if (!c) return;
+  openSheet(`
+    <h2>«${esc(c.name)}» ይሰረዝ?</h2>
+    <p style="color:var(--muted);font-size:0.9rem;line-height:1.6;">የደንበኛው መረጃና ሙሉ የዱቤ ታሪኩ ይጠፋል። ይህ ተመልሶ አይመጣም።</p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-cancel" data-close>ተመለስ</button>
+      <button type="button" class="btn-primary red" data-confirm>አዎ፣ ሰርዝ</button>
+    </div>
+  `, (root) => {
+    root.querySelector('[data-close]').onclick = closeSheet;
+    root.querySelector('[data-confirm]').onclick = () => {
+      db.customers = db.customers.filter((x) => x.id !== c.id);
+      db.transactions = db.transactions.filter((t) => t.customerId !== c.id);
+      saveData();
+      closeSheet();
+      state.view = 'home';
+      state.customerId = null;
+      render();
+      toast('ተሰርዟል');
+    };
+  });
+}
+
+/* ---------- Menu (backup / restore) ---------- */
+
+function openMenu() {
+  openSheet(`
+    <h2>ምናሌ</h2>
+    <button class="menu-item" data-backup>
+      <span class="mi-icon">💾</span>
+      <span>መጠባበቂያ አውርድ<span class="mi-sub">መረጃዎን እንደ ፋይል ያስቀምጡ</span></span>
+    </button>
+    <button class="menu-item" data-restore>
+      <span class="mi-icon">📂</span>
+      <span>ከመጠባበቂያ መልስ<span class="mi-sub">የተቀመጠ ፋይል መልሰው ይጫኑ</span></span>
+    </button>
+  `, (root) => {
+    root.querySelector('[data-backup]').onclick = () => {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const now = new Date();
+      a.download = `shemsu-backup-${now.toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      closeSheet();
+      toast('መጠባበቂያ ወርዷል ✓');
+    };
+    root.querySelector('[data-restore]').onclick = () => {
+      closeSheet();
+      document.getElementById('importFile').click();
+    };
+  });
+}
+
+document.getElementById('importFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data.customers) || !Array.isArray(data.transactions)) throw new Error('bad shape');
+      db = data;
+      saveData();
+      state.view = 'home';
+      state.customerId = null;
+      render();
+      toast('መረጃ ተመልሷል ✓');
+    } catch {
+      toast('ፋይሉ ትክክለኛ የመጠባበቂያ ፋይል አይደለም');
+    }
+  };
+  reader.readAsText(file);
+});
+
+/* ================= Event binding ================= */
+
+function bindEvents() {
+  app.querySelectorAll('[data-open]').forEach((el) => {
+    el.onclick = () => {
+      state.view = 'customer';
+      state.customerId = el.dataset.open;
+      render();
+    };
+  });
+  const actions = {
+    'menu': openMenu,
+    'add-customer': () => openCustomerForm(null),
+    'back': () => { state.view = 'home'; state.customerId = null; render(); },
+    'edit-customer': () => openCustomerForm(db.customers.find((x) => x.id === state.customerId)),
+    'add-credit': () => openTransactionForm('credit'),
+    'add-payment': () => openTransactionForm('payment'),
+    'delete-customer': openDeleteConfirm,
+  };
+  app.querySelectorAll('[data-action]').forEach((el) => {
+    el.onclick = actions[el.dataset.action];
+  });
+  const search = app.querySelector('#search');
+  if (search) {
+    search.oninput = () => {
+      state.search = search.value;
+      const pos = search.selectionStart;
+      render();
+      const s2 = app.querySelector('#search');
+      s2.focus();
+      s2.setSelectionRange(pos, pos);
+    };
+  }
+}
+
+render();
+
+/* ================= PWA ================= */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

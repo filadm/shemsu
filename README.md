@@ -1,0 +1,45 @@
+# ሸምሱ (Shemsu) — የሱቅ ረዳት
+
+A simple, offline-first app for Ethiopian small shop owners (ሱቅ በደረቴ, ጉልት, ትንንሽ ሱቆች).
+
+**Feature 1: ዱቤ tracking** — keep track of customers who buy on credit, what they owe, and the payments they make. No more paper notebooks that get lost.
+
+## Features
+
+- 📒 **ዱቤ መከታተያ** — record credit (ዱቤ) and payments (ክፍያ) per customer, with running balances and full history
+- 🇪🇹 **Amharic UI** with dates shown in the **Ethiopian calendar** (ዓ.ም)
+- 📴 **Works fully offline** — all data stays on the phone (localStorage); installable as a PWA
+- 🔍 Search customers by name or phone; call a customer with one tap
+- 💾 Backup / restore data as a JSON file
+- 🪶 Zero dependencies, no build step, no server — a single HTML file
+
+## Running it
+
+Open `index.html` directly in a browser, or serve the folder for full PWA/offline support:
+
+```sh
+python3 -m http.server 8080
+# then open http://localhost:8080
+```
+
+On a phone, open the URL in Chrome and choose **"Add to Home Screen"** to install it like a native app.
+
+## Data model
+
+Everything lives in `localStorage` under the key `shemsu-data-v1`:
+
+```json
+{
+  "customers":   [{ "id", "name", "phone", "createdAt" }],
+  "transactions":[{ "id", "customerId", "type": "credit|payment", "amount", "note", "date" }]
+}
+```
+
+Balances are computed from the transaction log (credits − payments), so the history is always the source of truth.
+
+## Roadmap
+
+- 📦 እቃ — simple inventory tracking
+- 📊 ሽያጭ — daily sales log
+- ⏰ Payment reminders (SMS link)
+- 🌐 English/Afaan Oromoo/ትግርኛ language toggle
