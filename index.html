@@ -82,6 +82,31 @@
   .summary .value { font-size: 1.25rem; font-weight: 700; }
   .summary .value.owed { color: var(--red); }
 
+  /* ---------- Safety banners ---------- */
+  .notice {
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    font-size: 0.86rem;
+    line-height: 1.55;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .notice.warn { background: var(--red-light); color: #7a1f16; border: 1px solid #f3c2bc; }
+  .notice.tip { background: var(--green-light); color: var(--green-dark); border: 1px solid #bfe3d2; }
+  .notice .n-icon { font-size: 1.2rem; line-height: 1.2; }
+  .notice .n-body { flex: 1; min-width: 0; }
+  .notice b { display: block; margin-bottom: 2px; }
+  .notice .n-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .notice .n-btn {
+    border: none; border-radius: 18px; padding: 7px 14px; font-family: inherit;
+    font-size: 0.84rem; font-weight: 600; cursor: pointer; text-decoration: none;
+    background: var(--green); color: #fff;
+  }
+  .notice.warn .n-btn { background: var(--red); }
+  .notice .n-btn.ghost { background: transparent; color: inherit; border: 1px solid currentColor; font-weight: 500; }
+
   .searchbar {
     display: flex;
     gap: 8px;
@@ -493,6 +518,7 @@ function renderHomeView() {
       <button class="icon-btn" data-action="menu" aria-label="ምናሌ">☰</button>
     </header>
     <main>
+      ${renderNotices()}
       <div class="summary">
         <div>
           <div class="label">ጠቅላላ ያልተከፈለ ዱቤ</div>
@@ -730,15 +756,9 @@ function openMenu() {
     </button>
   `, (root) => {
     root.querySelector('[data-backup]').onclick = () => {
-      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      const now = new Date();
-      a.download = `shemsu-backup-${now.toISOString().slice(0, 10)}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       closeSheet();
-      toast('መጠባበቂያ ወርዷል ✓');
+      downloadBackup();
+      render();
     };
     root.querySelector('[data-restore]').onclick = () => {
       closeSheet();
@@ -769,9 +789,162 @@ document.getElementById('importFile').addEventListener('change', (e) => {
   reader.readAsText(file);
 });
 
+/* ================= Data safety ================= */
+// Where data lives matters: Safari tabs vs. the home-screen app keep SEPARATE storage on iPhone,
+// private tabs and in-app browsers (Telegram, Facebook…) can wipe it. Warn clearly, nudge install + backup.
+
+const UA = navigator.userAgent || '';
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/.test(UA);
+const IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const IS_IN_APP = /Telegram|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|Snapchat/i.test(UA) ||
+  (IS_ANDROID && /; wv\)/.test(UA)) ||
+  (IS_IOS && !/Safari\//.test(UA) && !IS_STANDALONE);
+const META_KEY = 'shemsu-meta-v1';
+const env = { private: false, persisted: null, installPrompt: null };
+
+function loadMeta() { try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch { return {}; } }
+function saveMeta(patch) { try { localStorage.setItem(META_KEY, JSON.stringify({ ...loadMeta(), ...patch })); } catch {} }
+
+async function checkStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      env.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    }
+  } catch {}
+  try {
+    // Chrome/Edge incognito caps quota far below normal; normal profiles report GBs.
+    if (!IS_IOS && navigator.storage && navigator.storage.estimate) {
+      const { quota } = await navigator.storage.estimate();
+      if (quota && quota < 150 * 1024 * 1024) env.private = true;
+    }
+  } catch {}
+  try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch { env.private = true; }
+  if (state.view === 'home') render();
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  env.installPrompt = e;
+  if (state.view === 'home') render();
+});
+window.addEventListener('appinstalled', () => { env.installPrompt = null; saveMeta({ installed: true }); render(); });
+
+function openInChromeUrl() {
+  const u = new URL(location.href);
+  return `intent://${u.host}${u.pathname}#Intent;scheme=https;package=com.android.chrome;end`;
+}
+
+function daysSince(iso) { return iso ? (Date.now() - new Date(iso).getTime()) / 86400000 : Infinity; }
+
+function renderNotices() {
+  const meta = loadMeta();
+  const out = [];
+  if (IS_IN_APP) {
+    out.push(`
+      <div class="notice warn"><span class="n-icon">⚠️</span><div class="n-body">
+        <b>መረጃዎ እዚህ ሊጠፋ ይችላል</b>
+        ይህ ገጽ የተከፈተው በቴሌግራም (ወይም በሌላ አፕ) ውስጥ ነው። ዱቤ ከመመዝገብዎ በፊት ${IS_IOS ? 'በ<b style="display:inline">Safari</b>' : 'በ<b style="display:inline">Chrome</b>'} ይክፈቱት።
+        <div class="n-actions">
+          ${IS_ANDROID ? `<a class="n-btn" href="${openInChromeUrl()}">በChrome ክፈት</a>` : ''}
+          <button class="n-btn ${IS_ANDROID ? 'ghost' : ''}" data-notice="copy">ሊንኩን ቅዳ</button>
+        </div>
+        ${IS_IOS ? '<div style="margin-top:6px">ወይም ከላይ/ከታች ያለውን ⋯ ወይም 🧭 ይንኩና "Open in Safari" ይምረጡ።</div>' : ''}
+      </div></div>`);
+  } else if (env.private) {
+    out.push(`
+      <div class="notice warn"><span class="n-icon">🕶️</span><div class="n-body">
+        <b>የግል (Incognito) ገጽ ይመስላል</b>
+        ገጹን ሲዘጉት የመዘገቡት ሁሉ ይጠፋል። በተለመደው ገጽ ይክፈቱት።
+      </div></div>`);
+  } else if (!IS_STANDALONE && !meta.installDismissed) {
+    const hasData = db.customers.length > 0;
+    out.push(`
+      <div class="notice tip"><span class="n-icon">📲</span><div class="n-body">
+        <b>መጀመሪያ እንደ አፕ ይጫኑት</b>
+        ${IS_IOS
+          ? `ከታች ያለውን <b style="display:inline">Share ⬆️</b> ይንኩና <b style="display:inline">"Add to Home Screen"</b> ይምረጡ። ከዚያ ሁልጊዜ ከመነሻ ገጹ (Home Screen) ባለው ምልክት ብቻ ይክፈቱት።${hasData ? '<br><b style="display:inline">ማሳሰቢያ፦</b> በSafari የመዘገቡት መረጃ ወደ አፑ አይሻገርም። ☰ → "መጠባበቂያ አውርድ" ከዚያ በአፑ ውስጥ "ከመጠባበቂያ መልስ"።' : ''}`
+          : env.installPrompt
+            ? 'አንድ ጊዜ ይጫኑት፤ ከዚያ ከስልኩ መነሻ ገጽ በቀጥታ ይከፈታል፣ መረጃውም በደህና ይቀመጣል።'
+            : 'የChrome ⋮ ምናሌን ይንኩና "Add to Home screen" ወይም "Install app" ይምረጡ።'}
+        <div class="n-actions">
+          ${env.installPrompt ? '<button class="n-btn" data-notice="install">ጫን</button>' : ''}
+          <button class="n-btn ghost" data-notice="dismiss-install">በኋላ</button>
+        </div>
+      </div></div>`);
+  }
+  const txCount = db.transactions.length;
+  if (!IS_IN_APP && txCount >= 3 && daysSince(meta.lastBackup) > 7 && daysSince(meta.backupSnoozed) > 1) {
+    out.push(`
+      <div class="notice tip"><span class="n-icon">💾</span><div class="n-body">
+        <b>${meta.lastBackup ? 'ከሳምንት በላይ መጠባበቂያ አልተወሰደም' : 'እስካሁን መጠባበቂያ አልተወሰደም'}</b>
+        ስልኩ ቢጠፋ ወይም ቢበላሽ መረጃዎ እንዳይጠፋ መጠባበቂያ ያውርዱና በቴሌግራም Saved Messages ያስቀምጡት።
+        <div class="n-actions">
+          <button class="n-btn" data-notice="backup">መጠባበቂያ አውርድ</button>
+          <button class="n-btn ghost" data-notice="snooze-backup">ነገ</button>
+        </div>
+      </div></div>`);
+  }
+  return out.join('');
+}
+
+function bindNotices() {
+  app.querySelectorAll('[data-notice]').forEach((el) => {
+    el.onclick = async () => {
+      const k = el.dataset.notice;
+      if (k === 'install' && env.installPrompt) {
+        env.installPrompt.prompt();
+        try { await env.installPrompt.userChoice; } catch {}
+        env.installPrompt = null;
+      } else if (k === 'dismiss-install') {
+        saveMeta({ installDismissed: true });
+      } else if (k === 'backup') {
+        downloadBackup();
+      } else if (k === 'snooze-backup') {
+        saveMeta({ backupSnoozed: new Date().toISOString() });
+      } else if (k === 'copy') {
+        try { await navigator.clipboard.writeText(location.href); toast('ሊንኩ ተቀድቷል ✓'); }
+        catch { prompt('ይህን ሊንክ ይቅዱ፦', location.href); }
+        return;
+      }
+      render();
+    };
+  });
+}
+
+async function downloadBackup() {
+  const json = JSON.stringify(db, null, 2);
+  const now = new Date();
+  const name = `shemsu-backup-${now.toISOString().slice(0, 10)}.json`;
+  // Phones: open the share sheet so the file can go straight to Telegram Saved Messages.
+  try {
+    const file = new File([json], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'ሸምሱ መጠባበቂያ' });
+      saveMeta({ lastBackup: now.toISOString() });
+      toast('መጠባበቂያ ተልኳል ✓');
+      render();
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; // user closed the share sheet
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  saveMeta({ lastBackup: now.toISOString() });
+  toast('መጠባበቂያ ወርዷል ✓');
+  render();
+}
+
 /* ================= Event binding ================= */
 
 function bindEvents() {
+  bindNotices();
   app.querySelectorAll('[data-open]').forEach((el) => {
     el.onclick = () => {
       state.view = 'customer';
@@ -805,6 +978,7 @@ function bindEvents() {
 }
 
 render();
+checkStorage();
 
 /* ================= PWA ================= */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
