@@ -1,6 +1,6 @@
 {
-  "name": "ሸምሱ — የሱቅ ረዳት",
-  "short_name": "ሸምሱ",
+  "name": "ሸምሱቅ — የሱቅ ረዳት",
+  "short_name": "ሸምሱቅ",
   "description": "ለኢትዮጵያ ትንንሽ ሱቅ ባለቤቶች የዱቤ መከታተያ መተግበሪያ",
   "start_url": "./",
   "display": "standalone",
@@ -18,6 +18,12 @@
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ],
