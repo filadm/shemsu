@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a2317">
-<title>ሸምሱቅ — የሱቅ ረዳት</title>
+<title>ባለሱቅ — የሱቅ ረዳት</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;700&family=Noto+Serif+Ethiopic:wght@700&display=swap">
@@ -602,7 +602,7 @@ function renderHomeView() {
 
   return `
     <header>
-      <img class="logo" src="logo.svg" alt=""><h1>ሸምሱቅ <span class="sub">${todayEthiopian()}</span></h1>
+      <img class="logo" src="logo.svg" alt=""><h1>ባለሱቅ <span class="sub">${todayEthiopian()}</span></h1>
       <button class="icon-btn" data-action="menu" aria-label="ምናሌ">☰</button>
     </header>
     <main>
@@ -1073,7 +1073,7 @@ async function downloadBackup() {
   try {
     const file = new File([json], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'ሸምሱቅ መጠባበቂያ' });
+      await navigator.share({ files: [file], title: 'ባለሱቅ መጠባበቂያ' });
       saveMeta({ lastBackup: now.toISOString() });
       toast('መጠባበቂያ ተልኳል ✓');
       render();

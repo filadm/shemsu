@@ -1,6 +1,6 @@
 {
-  "name": "ሸምሱቅ — የሱቅ ረዳት",
-  "short_name": "ሸምሱቅ",
+  "name": "ባለሱቅ — የሱቅ ረዳት",
+  "short_name": "ባለሱቅ",
   "description": "ለኢትዮጵያ ትንንሽ ሱቅ ባለቤቶች የዱቤ መከታተያ መተግበሪያ",
   "start_url": "./",
   "display": "standalone",

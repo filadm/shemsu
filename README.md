@@ -1,4 +1,4 @@
-# ሸምሱቅ (Shemsuk) — የሱቅ ረዳት
+# ባለሱቅ (Balesuk) — የሱቅ ረዳት
 
 A simple, offline-first app for Ethiopian small shop owners (ሱቅ በደረቴ, ጉልት, ትንንሽ ሱቆች).
 
