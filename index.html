@@ -394,6 +394,34 @@
 
   /* ---------- Quick amounts, undo, tappable history ---------- */
   header .logo { width: 40px; height: 40px; flex-shrink: 0; margin: -4px -2px -4px -6px; }
+  /* ---------- Itemized ዱቤ ---------- */
+  .items-head, .item-row { display: grid; grid-template-columns: 1fr 58px 84px 30px; gap: 6px; align-items: center; }
+  .items-head { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; padding: 0 2px; }
+  .item-row { margin-bottom: 6px; }
+  .item-row input { width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 10px 8px; font-size: 1rem; font-family: inherit; background: #fff; outline: none; min-width: 0; }
+  .item-row input:focus { border-color: var(--gold); }
+  .item-row input.bad { border-color: var(--red); background: var(--red-light); }
+  .item-row .rm { border: none; background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; padding: 4px; }
+  .add-row { background: none; border: 1px dashed var(--line); border-radius: 9px; width: 100%; padding: 9px; font-family: inherit; font-size: 0.92rem; color: var(--coffee-2); cursor: pointer; }
+  .pick-label { font-size: 0.75rem; color: var(--muted); margin: 2px 0 6px; }
+  .picks { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none; }
+  .picks::-webkit-scrollbar { display: none; }
+  .pick { flex-shrink: 0; border: 1px solid var(--line); background: var(--gold-light); color: var(--coffee); border-radius: 18px; padding: 7px 12px; font-family: inherit; font-size: 0.92rem; cursor: pointer; white-space: nowrap; }
+  .pick small { color: var(--muted); margin-left: 4px; }
+  .items-total { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 2px 0; font-weight: 700; }
+  .items-total .v { font-size: 1.5rem; color: var(--red); font-family: 'Noto Serif Ethiopic', serif; }
+  .form-err { color: var(--red); font-size: 0.85rem; margin-top: 8px; min-height: 1em; }
+  .btn-send { width: 100%; margin-top: 10px; border: none; border-radius: var(--radius); padding: 14px; font-family: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; background: var(--coffee); color: var(--gold-light); }
+  .send-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .send-btns a, .send-btns button { display: block; text-align: center; text-decoration: none; border-radius: var(--radius); padding: 14px; font-weight: 700; font-size: 1rem; font-family: inherit; border: none; cursor: pointer; }
+  .send-sms { background: var(--green); color: #fff; }
+  .send-tg { background: #2a9fd8; color: #fff; }
+  .send-skip { background: var(--bg); color: var(--ink); }
+  .msg-preview { width: 100%; min-height: 120px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-family: inherit; font-size: 0.95rem; line-height: 1.5; background: #fff; }
+  .send-note { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+  .bal-send { margin-top: 10px; background: none; border: 1px solid var(--line); border-radius: 18px; padding: 6px 14px; font-family: inherit; font-size: 0.88rem; color: var(--coffee); cursor: pointer; }
+  .txn .txn-note { white-space: normal; }
+
   /* ---------- Swipe ---------- */
   .swipe-wrap { position: relative; margin-bottom: 10px; border-radius: var(--radius); overflow: hidden; }
   .swipe-wrap > .customer, .swipe-wrap > .txn { margin-bottom: 0; position: relative; z-index: 1; touch-action: pan-y; transition: transform 0.18s ease-out; }
@@ -407,7 +435,9 @@
   .swipe-bg.left.del { background: var(--red); }
   .swipe-wrap[data-dir="right"] .swipe-bg.right, .swipe-wrap[data-dir="left"] .swipe-bg.left { display: flex; }
   .swipe-wrap.armed .swipe-bg { filter: brightness(1.12); }
-  .sheet { touch-action: pan-x; }
+  .sheet { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .sheet-grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: -8px auto 12px; }
+  .sheet-grab, .sheet > h2 { touch-action: none; }
   /* Without this the browser claims horizontal drags on the page (fires pointercancel), so swipe-back never fired. */
   main.swipe-back { touch-action: pan-y; }
   #app.page-drag { transition: none; }
@@ -692,6 +722,7 @@ function renderCustomerView() {
         <div class="amount ${balance > 0 ? 'owed' : 'clear'}">${fmtBirr(Math.abs(balance))}</div>
         ${balance < 0 ? '<div class="label">(ትርፍ ክፍያ አለ)</div>' : ''}
         ${c.phone ? `<div class="phone"><a href="tel:${esc(c.phone)}">📞 ${esc(c.phone)}</a></div>` : ''}
+        ${c.phone ? '<button class="bal-send" data-action="send-balance">📩 ቀሪ ሂሳብ ላክ</button>' : ''}
       </div>
       <div class="action-row">
         <button class="btn-credit" data-action="add-credit">＋ ዱቤ ጨምር</button>
@@ -723,7 +754,7 @@ function openSheet(html, onMount) {
   document.querySelectorAll('.toast').forEach((t) => t.remove());
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
-  backdrop.innerHTML = `<div class="sheet">${html}</div>`;
+  backdrop.innerHTML = `<div class="sheet"><div class="sheet-grab"></div>${html}</div>`;
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeSheet(); });
   document.body.appendChild(backdrop);
   bindSheetSwipe(backdrop);
@@ -791,20 +822,18 @@ function openCustomerForm(existing) {
         <label>ስልክ ቁጥር (አማራጭ)</label>
         <input name="phone" type="tel" maxlength="20" value="${existing ? esc(existing.phone || '') : ''}" placeholder="09…">
       </div>
-      ${existing ? '' : `<div class="field">
-        <label>ዛሬ የወሰደው ዱቤ (ብር፣ አማራጭ)</label>
-        <input name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0">
-      </div>`}
       <div class="sheet-actions">
         <button type="button" class="btn-cancel" data-close>ተመለስ</button>
         <button type="submit" class="btn-primary">${existing ? 'አስቀምጥ' : 'ጨምር'}</button>
       </div>
+      ${existing ? '' : '<button type="submit" class="btn-send" data-then-credit>ጨምርና ዱቤ መዝግብ →</button>'}
     </form>
   `, (root) => {
     root.querySelector('[data-close]').onclick = closeSheet;
     root.querySelector('#customerForm').onsubmit = (e) => {
       e.preventDefault();
       const f = e.target;
+      const thenCredit = !!(e.submitter && e.submitter.hasAttribute('data-then-credit'));
       const name = f.name.value.trim();
       if (!name) return;
       const phone = f.phone.value.trim();
@@ -815,62 +844,220 @@ function openCustomerForm(existing) {
       } else {
         const c = { id: uid(), name, phone, createdAt: new Date().toISOString() };
         db.customers.push(c);
-        const first = parseFloat(f.amount.value);
-        if (first > 0) {
-          db.transactions.push({ id: uid(), customerId: c.id, type: 'credit', amount: first, note: '', date: new Date().toISOString() });
-        }
         openCustomerPage(c.id, false);
-        toast(first > 0 ? `ደንበኛ ተጨምሯል፤ ${fmtBirr(first)} ዱቤ ተመዝግቧል ✓` : 'ደንበኛ ተጨምሯል ✓');
+        if (!thenCredit) toast('ደንበኛ ተጨምሯል ✓');
       }
       saveData();
       closeSheet();
       render();
+      if (thenCredit) openTransactionForm('credit');
     };
+  });
+}
+
+/* ---------- Items catalog ---------- */
+// Starter list (no prices). Prices are remembered from what the shop last charged.
+const STARTER_ITEMS = ['ስኳር', 'ዘይት', 'ዱቄት', 'ሩዝ', 'ፓስታ', 'መኮሮኒ', 'ሻይ ቅጠል', 'ቡና', 'ሳሙና', 'ዳቦ', 'እንቁላል', 'ጨው', 'ሶፍት', 'ውሃ', 'ለስላሳ'];
+function catalog() { if (!db.items || typeof db.items !== 'object') db.items = {}; return db.items; }
+function pickList() {
+  const cat = catalog();
+  const used = Object.keys(cat).sort((a, b) => (cat[b].used || '').localeCompare(cat[a].used || ''));
+  return [...used, ...STARTER_ITEMS.filter((n) => !cat[n])];
+}
+function rememberItems(items) {
+  const cat = catalog(), now = new Date().toISOString();
+  items.forEach((it) => { cat[it.name] = { price: it.price, used: now }; });
+}
+const round2 = (n) => Math.round(n * 100) / 100;
+function itemsSummary(items) {
+  return items.map((it) => `${it.name} ${it.qty}×${birr.format(it.price)}`).join('፣ ');
+}
+
+/* ---------- Messages (SMS / Telegram) ---------- */
+function shopName() { return (loadMeta().shopName || '').trim(); }
+function msgPrefix() { return shopName() ? `${shopName()}፦ ` : ''; }
+function balanceLine(bal) { return bal > 0 ? `ቀሪ ዱቤ፦ ${fmtBirr(bal)}።` : 'ዱቤዎ ሙሉ በሙሉ ተከፍሏል።'; }
+function creditMessage(c, items, total) {
+  const shown = items.slice(0, 5).map((it) => `${it.name} ${it.qty}×${birr.format(it.price)}`).join('፣ ');
+  const more = items.length > 5 ? ` +${items.length - 5} ሌሎች` : '';
+  return `${msgPrefix()}${c.name}፣ ዛሬ የወሰዱት ዱቤ፦ ${shown}${more}። ጠቅላላ ${fmtBirr(total)}። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!`;
+}
+function paymentMessage(c, amount) {
+  return `${msgPrefix()}${c.name}፣ ዛሬ ${fmtBirr(amount)} ከፍለዋል። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!`;
+}
+function balanceMessage(c) {
+  const bal = customerBalance(c.id);
+  return bal > 0 ? `${msgPrefix()}${c.name}፣ ያልተከፈለ ዱቤዎ ${fmtBirr(bal)} ነው። እናመሰግናለን!` : `${msgPrefix()}${c.name}፣ ምንም ያልተከፈለ ዱቤ የለብዎትም። እናመሰግናለን!`;
+}
+function smsHref(phone, text) {
+  const num = String(phone || '').replace(/[^\d+]/g, '');
+  return `sms:${num}${IS_IOS ? '&' : '?'}body=${encodeURIComponent(text)}`;
+}
+function telegramHref(text) { return `https://t.me/share/url?url=${encodeURIComponent(text)}`; }
+
+function openSendSheet(c, text) {
+  const needShop = !shopName();
+  openSheet(`
+    <h2>📩 ለ${esc(c.name)} ይላኩ</h2>
+    ${needShop ? `<div class="field"><label>የሱቅዎ ስም (አንድ ጊዜ ብቻ)</label><input name="shop" maxlength="40" placeholder="ለምሳሌ፦ የአበበ ሱቅ"></div>` : ''}
+    <div class="field"><label>መልእክት</label><textarea class="msg-preview" maxlength="600">${esc(text)}</textarea></div>
+    <div class="send-btns">
+      ${c.phone ? `<a class="send-sms" data-send="sms">💬 በSMS ላክ · ${esc(c.phone)}</a>` : ''}
+      <a class="send-tg" data-send="tg" target="_blank" rel="noopener">✈️ በቴሌግራም ላክ</a>
+      <button type="button" class="send-skip" data-close>አሁን አይደለም</button>
+    </div>
+    <div class="send-note">መልእክቱ ራሱ አይላክም፤ የመልእክት አፑ ይከፈታል፣ "Send" ይንኩ። ቴሌግራም ላይ ደንበኛውን ይምረጡ።</div>
+  `, (root) => {
+    const ta = root.querySelector('textarea'), shop = root.querySelector('[name=shop]');
+    const current = () => {
+      if (shop && shop.value.trim()) {
+        const typed = shop.value.trim();
+        const base = text.startsWith(msgPrefix()) ? text.slice(msgPrefix().length) : text;
+        if (ta.value === text || ta.dataset.auto === '1') { ta.value = `${typed}፦ ${base}`; ta.dataset.auto = '1'; }
+      }
+      return ta.value;
+    };
+    const update = () => {
+      const t = current();
+      const sms = root.querySelector('[data-send=sms]'); if (sms) sms.href = smsHref(c.phone, t);
+      root.querySelector('[data-send=tg]').href = telegramHref(t);
+    };
+    ta.addEventListener('input', () => { ta.dataset.auto = ''; update(); });
+    if (shop) shop.addEventListener('input', update);
+    update();
+    root.querySelectorAll('[data-send]').forEach((a) => a.addEventListener('click', () => {
+      if (shop && shop.value.trim()) saveMeta({ shopName: shop.value.trim() });
+      if (a.dataset.send === 'tg') { try { navigator.clipboard.writeText(ta.value); } catch {} }
+      setTimeout(closeSheet, 300);
+    }));
+    root.querySelector('[data-close]').onclick = closeSheet;
   });
 }
 
 /* ---------- Transaction form ---------- */
 
+function itemRowHtml(it = {}) {
+  return `<div class="item-row">
+    <input name="iname" list="itemList" maxlength="40" placeholder="እቃ" value="${esc(it.name || '')}" autocomplete="off">
+    <input name="iqty" type="number" inputmode="decimal" step="any" min="0" value="${it.qty ?? 1}">
+    <input name="iprice" type="number" inputmode="decimal" step="any" min="0" placeholder="ዋጋ" value="${it.price ?? ''}">
+    <button type="button" class="rm" aria-label="አስወግድ">✕</button>
+  </div>`;
+}
+
 function openTransactionForm(type) {
   const isCredit = type === 'credit';
-  openSheet(`
-    <h2>${isCredit ? '＋ ዱቤ ጨምር' : '✓ ክፍያ ተቀበል'}</h2>
-    <form id="txnForm">
+  const c = db.customers.find((x) => x.id === state.customerId);
+  if (!c) return;
+  const sendBtn = c.phone ? `<button type="submit" class="btn-send" data-and-send>📩 ${isCredit ? 'ዱቤ መዝግብና ላክ' : 'ክፍያ መዝግብና ላክ'}</button>` : '';
+  const cat = catalog();
+  const body = isCredit ? `
+      <div class="pick-label">ፈጣን ምርጫ — ይንኩ</div>
+      <div class="picks">${pickList().map((n) => `<button type="button" class="pick" data-pick="${esc(n)}">${esc(n)}${cat[n] ? `<small>${birr.format(cat[n].price)}</small>` : ''}</button>`).join('')}</div>
+      <div class="items-head"><span>እቃ</span><span>ብዛት</span><span>የአንዱ ዋጋ</span><span></span></div>
+      <div class="items">${itemRowHtml()}</div>
+      <button type="button" class="add-row">＋ ሌላ እቃ</button>
+      <datalist id="itemList">${pickList().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+      <div class="items-total"><span>ጠቅላላ</span><span class="v" data-total>0 ብር</span></div>
+      <div class="form-err" data-err></div>` : `
       <div class="field">
         <label>መጠን (ብር) *</label>
         <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0">
-        ${chipsHtml(isCredit ? 0 : Math.max(0, customerBalance(state.customerId)))}
+        ${chipsHtml(Math.max(0, customerBalance(c.id)))}
       </div>
       <div class="field">
         <label>ማስታወሻ (አማራጭ)</label>
-        <input name="note" maxlength="120" placeholder="${isCredit ? 'ለምሳሌ፦ 2 ኪሎ ስኳር፣ ዘይት' : 'ለምሳሌ፦ በጥሬ ገንዘብ'}">
-      </div>
+        <input name="note" maxlength="120" placeholder="ለምሳሌ፦ በጥሬ ገንዘብ">
+      </div>`;
+  openSheet(`
+    <h2>${isCredit ? '＋ ዱቤ ጨምር' : '✓ ክፍያ ተቀበል'} · ${esc(c.name)}</h2>
+    <form id="txnForm" novalidate>
+      ${body}
       <div class="sheet-actions">
         <button type="button" class="btn-cancel" data-close>ተመለስ</button>
         <button type="submit" class="btn-primary ${isCredit ? 'red' : ''}">${isCredit ? 'ዱቤ መዝግብ' : 'ክፍያ መዝግብ'}</button>
       </div>
+      ${sendBtn}
     </form>
   `, (root) => {
     root.querySelector('[data-close]').onclick = closeSheet;
-    bindChips(root, root.querySelector('[name=amount]'));
-    root.querySelector('#txnForm').onsubmit = (e) => {
-      e.preventDefault();
-      const f = e.target;
-      const amount = parseFloat(f.amount.value);
-      if (!(amount > 0)) return;
-      const id = uid();
-      db.transactions.push({
-        id,
-        customerId: state.customerId,
-        type,
-        amount,
-        note: f.note.value.trim(),
-        date: new Date().toISOString(),
+    const form = root.querySelector('#txnForm');
+    let readItems = () => null;
+
+    if (isCredit) {
+      const list = root.querySelector('.items'), totalEl = root.querySelector('[data-total]'), err = root.querySelector('[data-err]');
+      const rows = () => [...list.querySelectorAll('.item-row')];
+      const recalc = () => {
+        let t = 0;
+        rows().forEach((r) => { t += (parseFloat(r.querySelector('[name=iqty]').value) || 0) * (parseFloat(r.querySelector('[name=iprice]').value) || 0); });
+        totalEl.textContent = fmtBirr(round2(t));
+      };
+      const wire = (r) => {
+        const nameI = r.querySelector('[name=iname]'), priceI = r.querySelector('[name=iprice]');
+        r.querySelector('.rm').onclick = () => { if (rows().length > 1) r.remove(); else { nameI.value = ''; priceI.value = ''; r.querySelector('[name=iqty]').value = 1; } recalc(); };
+        nameI.addEventListener('change', () => { const k = catalog()[nameI.value.trim()]; if (k && !priceI.value) priceI.value = k.price; recalc(); });
+        r.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { i.classList.remove('bad'); err.textContent = ''; recalc(); }));
+      };
+      const addRow = (it) => { list.insertAdjacentHTML('beforeend', itemRowHtml(it)); const r = list.lastElementChild; wire(r); recalc(); return r; };
+      rows().forEach(wire);
+      root.querySelector('.add-row').onclick = () => addRow().querySelector('[name=iname]').focus();
+      root.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => {
+        const name = b.dataset.pick, known = catalog()[name];
+        const same = rows().find((r) => r.querySelector('[name=iname]').value.trim() === name);
+        if (same) { const q = same.querySelector('[name=iqty]'); q.value = round2((parseFloat(q.value) || 0) + 1); recalc(); return; }
+        let r = rows().find((x) => !x.querySelector('[name=iname]').value.trim());
+        if (!r) r = addRow();
+        r.querySelector('[name=iname]').value = name;
+        r.querySelector('[name=iqty]').value = 1;
+        if (known) r.querySelector('[name=iprice]').value = known.price; else r.querySelector('[name=iprice]').focus();
+        recalc();
       });
+      readItems = () => {
+        const items = []; let ok = true;
+        rows().forEach((r) => {
+          const n = r.querySelector('[name=iname]'), q = r.querySelector('[name=iqty]'), p = r.querySelector('[name=iprice]');
+          const name = n.value.trim(), qty = parseFloat(q.value), price = parseFloat(p.value);
+          if (!name && !p.value) return; // empty row: ignore
+          if (!name) { n.classList.add('bad'); ok = false; }
+          if (!(qty > 0)) { q.classList.add('bad'); ok = false; }
+          if (!(price > 0)) { p.classList.add('bad'); ok = false; }
+          if (name && qty > 0 && price > 0) items.push({ name, qty: round2(qty), price: round2(price) });
+        });
+        if (!ok) { err.textContent = 'እባክዎ የእቃውን ስም፣ ብዛትና ዋጋ ይሙሉ።'; return null; }
+        if (!items.length) { err.textContent = 'ቢያንስ አንድ እቃ ያስገቡ።'; rows()[0].querySelector('[name=iname]').classList.add('bad'); return null; }
+        return items;
+      };
+    } else {
+      bindChips(root, root.querySelector('[name=amount]'));
+    }
+
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const andSend = !!(e.submitter && e.submitter.hasAttribute('data-and-send'));
+      let amount, note = '', items;
+      if (isCredit) {
+        items = readItems();
+        if (!items) return;
+        amount = round2(items.reduce((s2, it) => s2 + it.qty * it.price, 0));
+        note = itemsSummary(items);
+        rememberItems(items);
+      } else {
+        amount = parseFloat(form.amount.value);
+        if (!(amount > 0)) { form.amount.classList.add('bad'); form.amount.focus(); return; }
+        note = form.note.value.trim();
+      }
+      const id = uid();
+      const txn = { id, customerId: c.id, type, amount, note, date: new Date().toISOString() };
+      if (items) txn.items = items;
+      db.transactions.push(txn);
       saveData();
       closeSheet();
       render();
-      toast(`${isCredit ? 'ዱቤ' : 'ክፍያ'} ${fmtBirr(amount)} ተመዝግቧል ✓`, () => { removeTxn(id); toast('ተሰርዟል'); });
+      if (andSend) {
+        openSendSheet(c, isCredit ? creditMessage(c, items, amount) : paymentMessage(c, amount));
+      } else {
+        toast(`${isCredit ? 'ዱቤ' : 'ክፍያ'} ${fmtBirr(amount)} ተመዝግቧል ✓`, () => { removeTxn(id); toast('ተሰርዟል'); });
+      }
     };
   });
 }
@@ -931,6 +1118,10 @@ function openDeleteConfirm() {
 function openMenu() {
   openSheet(`
     <h2>ምናሌ</h2>
+    <button class="menu-item" data-shop>
+      <span class="mi-icon">🏪</span>
+      <span>የሱቅ ስም<span class="mi-sub">${shopName() ? esc(shopName()) : 'በሚላኩ መልእክቶች ላይ ይታያል'}</span></span>
+    </button>
     <button class="menu-item" data-backup>
       <span class="mi-icon">💾</span>
       <span>መጠባበቂያ አውርድ<span class="mi-sub">መረጃዎን እንደ ፋይል ያስቀምጡ</span></span>
@@ -940,6 +1131,14 @@ function openMenu() {
       <span>ከመጠባበቂያ መልስ<span class="mi-sub">የተቀመጠ ፋይል መልሰው ይጫኑ</span></span>
     </button>
   `, (root) => {
+    root.querySelector('[data-shop]').onclick = () => {
+      openSheet(`<h2>🏪 የሱቅ ስም</h2>
+        <form id="shopForm"><div class="field"><input name="shop" maxlength="40" value="${esc(shopName())}" placeholder="ለምሳሌ፦ የአበበ ሱቅ"></div>
+        <div class="sheet-actions"><button type="button" class="btn-cancel" data-close>ተመለስ</button><button type="submit" class="btn-primary">አስቀምጥ</button></div></form>`, (r2) => {
+        r2.querySelector('[data-close]').onclick = closeSheet;
+        r2.querySelector('#shopForm').onsubmit = (e) => { e.preventDefault(); saveMeta({ shopName: e.target.shop.value.trim() }); closeSheet(); toast('ተቀምጧል ✓'); };
+      });
+    };
     root.querySelector('[data-backup]').onclick = () => {
       closeSheet();
       downloadBackup();
@@ -1152,10 +1351,11 @@ try { if (history.state && history.state.customer) history.replaceState(null, ''
 /* ================= Swipe gestures ================= */
 // Horizontal drags only; vertical scrolling stays native (touch-action: pan-y on rows).
 const SWIPE_AT = 80;
-function swipeTracker(el, { allow, onMove, onEnd, axis = 'x' }) {
+function swipeTracker(el, { allow, onMove, onEnd, axis = 'x', startIf }) {
   let x0 = 0, y0 = 0, d = 0, active = false, dragging = false, pid = null;
   el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('input, textarea, a')) return;
+    if (e.button !== 0 || e.target.closest('input, textarea, a, select')) return;
+    if (startIf && !startIf(e.target)) return;
     x0 = e.clientX; y0 = e.clientY; d = 0; active = true; dragging = false; pid = e.pointerId;
   });
   el.addEventListener('pointermove', (e) => {
@@ -1239,6 +1439,7 @@ function bindSheetSwipe(backdrop) {
   const sheet = backdrop.querySelector('.sheet');
   swipeTracker(sheet, {
     axis: 'y',
+    startIf: (t) => !!t.closest('.sheet-grab, .sheet > h2'),
     allow: (dir) => dir > 0,
     onMove: (d) => { sheet.style.transition = 'none'; sheet.style.transform = `translateY(${d}px)`; },
     onEnd: (d) => {
@@ -1260,6 +1461,7 @@ function bindEvents() {
     'menu': openMenu,
     'add-customer': () => openCustomerForm(null),
     'back': goHome,
+    'send-balance': () => { const c = db.customers.find((x) => x.id === state.customerId); if (c) openSendSheet(c, balanceMessage(c)); },
     'edit-customer': () => openCustomerForm(db.customers.find((x) => x.id === state.customerId)),
     'add-credit': () => openTransactionForm('credit'),
     'add-payment': () => openTransactionForm('payment'),
