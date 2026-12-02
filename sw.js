@@ -1,5 +1,5 @@
 // Offline-first service worker: cache the app shell, serve from cache, refresh in background.
-const CACHE = 'shemsu-v14';
+const CACHE = 'shemsu-v15';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg'];
 
 self.addEventListener('install', (e) => {

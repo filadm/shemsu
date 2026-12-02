@@ -408,6 +408,8 @@
   .swipe-wrap[data-dir="right"] .swipe-bg.right, .swipe-wrap[data-dir="left"] .swipe-bg.left { display: flex; }
   .swipe-wrap.armed .swipe-bg { filter: brightness(1.12); }
   .sheet { touch-action: pan-x; }
+  /* Without this the browser claims horizontal drags on the page (fires pointercancel), so swipe-back never fired. */
+  main.swipe-back { touch-action: pan-y; }
   #app.page-drag { transition: none; }
   #app { transition: transform 0.18s ease-out, opacity 0.18s; }
 
@@ -817,8 +819,7 @@ function openCustomerForm(existing) {
         if (first > 0) {
           db.transactions.push({ id: uid(), customerId: c.id, type: 'credit', amount: first, note: '', date: new Date().toISOString() });
         }
-        state.view = 'customer';
-        state.customerId = c.id;
+        openCustomerPage(c.id, false);
         toast(first > 0 ? `ደንበኛ ተጨምሯል፤ ${fmtBirr(first)} ዱቤ ተመዝግቧል ✓` : 'ደንበኛ ተጨምሯል ✓');
       }
       saveData();
@@ -1125,6 +1126,29 @@ async function downloadBackup() {
   render();
 }
 
+/* ================= Navigation ================= */
+// The customer page gets its own history entry, so the phone's back button / back gesture
+// (Android back, iOS Safari edge swipe) returns to the list instead of leaving the app.
+function openCustomerPage(id, doRender = true) {
+  state.view = 'customer';
+  state.customerId = id;
+  try { history.pushState({ customer: id }, ''); } catch {}
+  if (doRender) render();
+}
+function showHome() {
+  closeSheet();
+  state.view = 'home';
+  state.customerId = null;
+  render();
+}
+function goHome() {
+  if (history.state && history.state.customer) history.back(); // popstate → showHome
+  else showHome();
+}
+window.addEventListener('popstate', () => { if (state.view !== 'home') showHome(); });
+// After a reload the app starts on the list, so drop a leftover customer history entry.
+try { if (history.state && history.state.customer) history.replaceState(null, ''); } catch {}
+
 /* ================= Swipe gestures ================= */
 // Horizontal drags only; vertical scrolling stays native (touch-action: pan-y on rows).
 const SWIPE_AT = 80;
@@ -1199,12 +1223,13 @@ function bindSwipes() {
   });
   if (state.view === 'customer') {
     const main = app.querySelector('main');
+    main.classList.add('swipe-back');
     swipeTracker(main, {
       allow: (dir) => dir > 0,
       onMove: (d) => { app.classList.add('page-drag'); app.style.transform = `translateX(${d * 0.7}px)`; app.style.opacity = String(1 - Math.min(d, 300) / 600); },
       onEnd: (d) => {
         app.classList.remove('page-drag'); app.style.transform = ''; app.style.opacity = '';
-        if (d >= SWIPE_AT * 1.2) { state.view = 'home'; state.customerId = null; render(); }
+        if (d >= SWIPE_AT * 1.2) goHome();
       },
     });
   }
@@ -1229,16 +1254,12 @@ function bindEvents() {
   bindNotices();
   bindSwipes();
   app.querySelectorAll('[data-open]').forEach((el) => {
-    el.onclick = () => {
-      state.view = 'customer';
-      state.customerId = el.dataset.open;
-      render();
-    };
+    el.onclick = () => openCustomerPage(el.dataset.open);
   });
   const actions = {
     'menu': openMenu,
     'add-customer': () => openCustomerForm(null),
-    'back': () => { state.view = 'home'; state.customerId = null; render(); },
+    'back': goHome,
     'edit-customer': () => openCustomerForm(db.customers.find((x) => x.id === state.customerId)),
     'add-credit': () => openTransactionForm('credit'),
     'add-payment': () => openTransactionForm('payment'),
