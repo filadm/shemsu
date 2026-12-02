@@ -24,6 +24,12 @@ python3 -m http.server 8080
 
 On a phone, open the URL in Chrome and choose **"Add to Home Screen"** to install it like a native app.
 
+## Itemized ዱቤ and receipts
+
+- Every ዱቤ is a list of items (item, quantity, unit price); the total is calculated from the list.
+- Quick-pick common items; the app remembers the last price used for each item.
+- "Save & send" opens SMS or Telegram with a short Amharic receipt (items, total, remaining balance).
+
 ## Data model
 
 Everything lives in `localStorage` under the key `shemsu-data-v1`:
