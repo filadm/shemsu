@@ -875,19 +875,19 @@ function itemsSummary(items) {
 
 /* ---------- Messages (SMS / Telegram) ---------- */
 function shopName() { return (loadMeta().shopName || '').trim(); }
-function msgPrefix() { return shopName() ? `${shopName()}፦ ` : ''; }
+function msgSuffix() { return shopName() ? ` — ${shopName()}` : ''; }
 function balanceLine(bal) { return bal > 0 ? `ቀሪ ዱቤ፦ ${fmtBirr(bal)}።` : 'ዱቤዎ ሙሉ በሙሉ ተከፍሏል።'; }
 function creditMessage(c, items, total) {
   const shown = items.slice(0, 5).map((it) => `${it.name} ${it.qty}×${birr.format(it.price)}`).join('፣ ');
   const more = items.length > 5 ? ` +${items.length - 5} ሌሎች` : '';
-  return `${msgPrefix()}${c.name}፣ ዛሬ የወሰዱት ዱቤ፦ ${shown}${more}። ጠቅላላ ${fmtBirr(total)}። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!`;
+  return `${c.name}፣ ዛሬ የወሰዱት ዱቤ፦ ${shown}${more}። ጠቅላላ ${fmtBirr(total)}። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!${msgSuffix()}`;
 }
 function paymentMessage(c, amount) {
-  return `${msgPrefix()}${c.name}፣ ዛሬ ${fmtBirr(amount)} ከፍለዋል። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!`;
+  return `${c.name}፣ ዛሬ ${fmtBirr(amount)} ከፍለዋል። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!${msgSuffix()}`;
 }
 function balanceMessage(c) {
   const bal = customerBalance(c.id);
-  return bal > 0 ? `${msgPrefix()}${c.name}፣ ያልተከፈለ ዱቤዎ ${fmtBirr(bal)} ነው። እናመሰግናለን!` : `${msgPrefix()}${c.name}፣ ምንም ያልተከፈለ ዱቤ የለብዎትም። እናመሰግናለን!`;
+  return bal > 0 ? `${c.name}፣ ያልተከፈለ ዱቤዎ ${fmtBirr(bal)} ነው። እናመሰግናለን!${msgSuffix()}` : `${c.name}፣ ምንም ያልተከፈለ ዱቤ የለብዎትም። እናመሰግናለን!${msgSuffix()}`;
 }
 function smsHref(phone, text) {
   const num = String(phone || '').replace(/[^\d+]/g, '');
@@ -912,8 +912,7 @@ function openSendSheet(c, text) {
     const current = () => {
       if (shop && shop.value.trim()) {
         const typed = shop.value.trim();
-        const base = text.startsWith(msgPrefix()) ? text.slice(msgPrefix().length) : text;
-        if (ta.value === text || ta.dataset.auto === '1') { ta.value = `${typed}፦ ${base}`; ta.dataset.auto = '1'; }
+        if (ta.value === text || ta.dataset.auto === '1') { ta.value = `${text} — ${typed}`; ta.dataset.auto = '1'; }
       }
       return ta.value;
     };
