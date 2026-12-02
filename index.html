@@ -394,6 +394,29 @@
 
   /* ---------- Quick amounts, undo, tappable history ---------- */
   header .logo { width: 40px; height: 40px; flex-shrink: 0; margin: -4px -2px -4px -6px; }
+  /* ---------- Swipe ---------- */
+  .swipe-wrap { position: relative; margin-bottom: 10px; border-radius: var(--radius); overflow: hidden; }
+  .swipe-wrap > .customer, .swipe-wrap > .txn { margin-bottom: 0; position: relative; z-index: 1; touch-action: pan-y; transition: transform 0.18s ease-out; }
+  .swipe-wrap.dragging > .customer, .swipe-wrap.dragging > .txn { transition: none; }
+  .swipe-bg {
+    position: absolute; inset: 0; display: none; align-items: center; padding: 0 22px;
+    font-weight: 700; font-size: 1.02rem; color: #fff;
+  }
+  .swipe-bg.right { background: var(--red); justify-content: flex-start; }
+  .swipe-bg.left { background: var(--green); justify-content: flex-end; }
+  .swipe-bg.left.del { background: var(--red); }
+  .swipe-wrap[data-dir="right"] .swipe-bg.right, .swipe-wrap[data-dir="left"] .swipe-bg.left { display: flex; }
+  .swipe-wrap.armed .swipe-bg { filter: brightness(1.12); }
+  .sheet { touch-action: pan-x; }
+  #app.page-drag { transition: none; }
+  #app { transition: transform 0.18s ease-out, opacity 0.18s; }
+
+  /* ---------- Customer page name ---------- */
+  header h1.h-center { text-align: center; font-size: 1rem; font-weight: 600; opacity: 0.85; }
+  .cust-head { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .avatar.big { width: 64px; height: 64px; font-size: 1.6rem; }
+  .cust-name { font-size: 1.6rem; line-height: 1.3; color: var(--coffee); text-align: center; word-break: break-word; }
+
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .chip {
     border: 1px solid var(--line); background: #fff; color: var(--ink);
@@ -456,7 +479,7 @@
   }
   .fab:active { background: var(--green-dark); }
 
-  .fab { bottom: calc(env(safe-area-inset-bottom) + 20px); }
+  .fab { bottom: calc(env(safe-area-inset-bottom) + 20px); left: 50%; right: auto; transform: translateX(-50%); }
   .toast { bottom: calc(env(safe-area-inset-bottom) + 90px); }
 
   .btn-credit { background: var(--red-light); color: var(--red); border: 1px solid #f0c9bd !important; }
@@ -587,6 +610,8 @@ function renderHomeView() {
 
   const listHtml = customers.length
     ? customers.map((c) => `
+        <div class="swipe-wrap" data-swipe-cust="${c.id}">
+        <div class="swipe-bg right">＋ ዱቤ</div><div class="swipe-bg left">ክፍያ ✓</div>
         <button class="customer" data-open="${c.id}">
           <span class="avatar">${esc(c.name.charAt(0))}</span>
           <span class="info">
@@ -594,7 +619,7 @@ function renderHomeView() {
             <span class="meta">${c.last ? esc(formatEthiopianDate(c.last)) : 'ምንም እንቅስቃሴ የለም'}</span>
           </span>
           <span class="balance ${c.balance > 0 ? 'owed' : 'clear'}">${c.balance > 0 ? fmtBirr(c.balance) : '✓ ተከፍሏል'}</span>
-        </button>`).join('')
+        </button></div>`).join('') + '<div class="hint">💡 ደንበኛውን ወደ ቀኝ ቢጎትቱ ዱቤ፣ ወደ ግራ ቢጎትቱ ክፍያ ይመዘግባሉ</div>'
     : `<div class="empty">
          <div class="big">📒</div>
          ${q ? 'ምንም ደንበኛ አልተገኘም።' : 'እስካሁን ደንበኛ የለም።<br>“አዲስ ደንበኛ” የሚለውን በመንካት ይጀምሩ።'}
@@ -637,6 +662,7 @@ function renderCustomerView() {
 
   const txnHtml = txns.length
     ? txns.map((t) => `
+        <div class="swipe-wrap" data-swipe-txn="${t.id}"><div class="swipe-bg left del">ሰርዝ 🗑</div>
         <button class="txn ${t.type}" data-txn="${t.id}">
           <span class="tag">${t.type === 'credit' ? '🛒' : '💵'}</span>
           <span class="txn-info">
@@ -645,17 +671,21 @@ function renderCustomerView() {
             ${t.note ? `<span class="txn-note" style="display:block">${esc(t.note)}</span>` : ''}
           </span>
           <span class="txn-amount">${t.type === 'credit' ? '+' : '−'} ${fmtBirr(t.amount)}</span>
-        </button>`).join('') + '<div class="hint">ስህተት ከገባ እንቅስቃሴውን ነክተው ማጥፋት ይችላሉ</div>'
+        </button></div>`).join('') + '<div class="hint">ስህተት ከገባ እንቅስቃሴውን ወደ ግራ ጎትተው ወይም ነክተው ማጥፋት ይችላሉ</div>'
     : `<div class="empty">ምንም እንቅስቃሴ የለም።</div>`;
 
   return `
     <header>
       <button class="icon-btn" data-action="back" aria-label="ተመለስ">←</button>
-      <h1>${esc(c.name)}</h1>
+      <h1 class="h-center">ደንበኛ</h1>
       <button class="icon-btn" data-action="edit-customer" aria-label="አርትዕ">✎</button>
     </header>
     <main>
       <div class="balance-card">
+        <div class="cust-head">
+          <span class="avatar big">${esc(c.name.charAt(0))}</span>
+          <h2 class="cust-name">${esc(c.name)}</h2>
+        </div>
         <div class="label">${balance > 0 ? 'ያልተከፈለ ዱቤ' : 'ዱቤ የለም'}</div>
         <div class="amount ${balance > 0 ? 'owed' : 'clear'}">${fmtBirr(Math.abs(balance))}</div>
         ${balance < 0 ? '<div class="label">(ትርፍ ክፍያ አለ)</div>' : ''}
@@ -694,6 +724,7 @@ function openSheet(html, onMount) {
   backdrop.innerHTML = `<div class="sheet">${html}</div>`;
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeSheet(); });
   document.body.appendChild(backdrop);
+  bindSheetSwipe(backdrop);
   if (onMount) onMount(backdrop);
   const first = backdrop.querySelector('input, textarea');
   if (first) first.focus();
@@ -1094,10 +1125,109 @@ async function downloadBackup() {
   render();
 }
 
+/* ================= Swipe gestures ================= */
+// Horizontal drags only; vertical scrolling stays native (touch-action: pan-y on rows).
+const SWIPE_AT = 80;
+function swipeTracker(el, { allow, onMove, onEnd, axis = 'x' }) {
+  let x0 = 0, y0 = 0, d = 0, active = false, dragging = false, pid = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('input, textarea, a')) return;
+    x0 = e.clientX; y0 = e.clientY; d = 0; active = true; dragging = false; pid = e.pointerId;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!active || e.pointerId !== pid) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    const main = axis === 'x' ? dx : dy, cross = axis === 'x' ? dy : dx;
+    if (!dragging) {
+      if (Math.abs(cross) > 12 && Math.abs(cross) > Math.abs(main)) { active = false; return; }
+      if (Math.abs(main) < 12 || Math.abs(main) < Math.abs(cross) * 1.5) return;
+      if (!allow(main > 0 ? 1 : -1)) { active = false; return; }
+      dragging = true;
+      try { el.setPointerCapture(pid); } catch {}
+    }
+    e.stopPropagation();
+    d = main;
+    if (!allow(d > 0 ? 1 : -1)) d = 0;
+    onMove(d);
+  });
+  const finish = (e) => {
+    if (!active || (e && e.pointerId !== pid)) return;
+    active = false;
+    if (!dragging) return;
+    dragging = false;
+    el._swipedAt = Date.now();
+    onEnd(d);
+  };
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', (e) => { if (dragging) { d = 0; } finish(e); });
+  // A swipe must not also count as a tap.
+  el.addEventListener('click', (e) => {
+    if (el._swipedAt && Date.now() - el._swipedAt < 400) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+}
+
+function bindRowSwipe(wrap, { right, left }) {
+  const row = wrap.lastElementChild;
+  swipeTracker(wrap, {
+    allow: (dir) => (dir > 0 ? !!right : !!left),
+    onMove: (d) => {
+      wrap.classList.add('dragging');
+      wrap.dataset.dir = d > 0 ? 'right' : d < 0 ? 'left' : '';
+      wrap.classList.toggle('armed', Math.abs(d) >= SWIPE_AT);
+      row.style.transform = `translateX(${d}px)`;
+    },
+    onEnd: (d) => {
+      wrap.classList.remove('dragging', 'armed');
+      row.style.transform = '';
+      setTimeout(() => { wrap.dataset.dir = ''; }, 180);
+      if (d >= SWIPE_AT && right) right();
+      else if (d <= -SWIPE_AT && left) left();
+    },
+  });
+}
+
+function bindSwipes() {
+  app.querySelectorAll('[data-swipe-cust]').forEach((w) => {
+    const id = w.dataset.swipeCust;
+    bindRowSwipe(w, {
+      right: () => { state.customerId = id; openTransactionForm('credit'); },
+      left: () => { state.customerId = id; openTransactionForm('payment'); },
+    });
+  });
+  app.querySelectorAll('[data-swipe-txn]').forEach((w) => {
+    bindRowSwipe(w, { left: () => openTxnDelete(w.dataset.swipeTxn) });
+  });
+  if (state.view === 'customer') {
+    const main = app.querySelector('main');
+    swipeTracker(main, {
+      allow: (dir) => dir > 0,
+      onMove: (d) => { app.classList.add('page-drag'); app.style.transform = `translateX(${d * 0.7}px)`; app.style.opacity = String(1 - Math.min(d, 300) / 600); },
+      onEnd: (d) => {
+        app.classList.remove('page-drag'); app.style.transform = ''; app.style.opacity = '';
+        if (d >= SWIPE_AT * 1.2) { state.view = 'home'; state.customerId = null; render(); }
+      },
+    });
+  }
+}
+
+function bindSheetSwipe(backdrop) {
+  const sheet = backdrop.querySelector('.sheet');
+  swipeTracker(sheet, {
+    axis: 'y',
+    allow: (dir) => dir > 0,
+    onMove: (d) => { sheet.style.transition = 'none'; sheet.style.transform = `translateY(${d}px)`; },
+    onEnd: (d) => {
+      sheet.style.transition = 'transform 0.18s ease-out'; sheet.style.transform = '';
+      if (d >= 100) closeSheet();
+    },
+  });
+}
+
 /* ================= Event binding ================= */
 
 function bindEvents() {
   bindNotices();
+  bindSwipes();
   app.querySelectorAll('[data-open]').forEach((el) => {
     el.onclick = () => {
       state.view = 'customer';
