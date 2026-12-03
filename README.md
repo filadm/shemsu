@@ -1,4 +1,4 @@
-# ባለሱቅ (Balesuk) — የሱቅ ረዳት
+# Yesefer Suq (የሰፈር ሱቅ) — የሱቅ ረዳት
 
 A simple, offline-first app for Ethiopian small shop owners (ሱቅ በደረቴ, ጉልት, ትንንሽ ሱቆች).
 
