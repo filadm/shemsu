@@ -880,15 +880,36 @@ function shopName() { return (loadMeta().shopName || '').trim(); }
 function msgSuffix() { return shopName() ? ` — ${shopName()}` : ''; }
 function balanceLine(bal) { return bal > 0 ? `ቀሪ ዱቤ፦ ${fmtBirr(bal)}።` : 'ዱቤዎ ሙሉ በሙሉ ተከፍሏል።'; }
 function creditMessage(c, items, total) {
-  const lines = items.map((it) => `• ${it.name} ${it.qty} × ${birr.format(it.price)} = ${fmtBirr(it.qty * it.price)}`).join('\n');
+  const lines = items.map(itemLine).join('\n');
   return `${c.name}፣ ዛሬ የወሰዱት ዱቤ፦\n${lines}\nጠቅላላ፦ ${fmtBirr(total)}\n${balanceLine(customerBalance(c.id))} እናመሰግናለን!${msgSuffix()}`;
 }
 function paymentMessage(c, amount) {
   return `${c.name}፣ ዛሬ ${fmtBirr(amount)} ከፍለዋል። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!${msgSuffix()}`;
 }
+function itemLine(it) { return `• ${it.name} ${it.qty} × ${birr.format(it.price)} = ${fmtBirr(it.qty * it.price)}`; }
+// ዱቤ entries since the balance was last cleared, and what was paid toward them
+function openTab(c) {
+  const txns = db.transactions.filter((t) => t.customerId === c.id).sort((a, b) => a.date.localeCompare(b.date));
+  let bal = 0, lines = [], paid = 0;
+  for (const t of txns) {
+    if (t.type === 'credit') {
+      bal += t.amount;
+      if (t.items && t.items.length) lines.push(...t.items.map(itemLine));
+      else lines.push(`• ${t.note || 'ዱቤ'} = ${fmtBirr(t.amount)}`);
+    } else {
+      bal -= t.amount; paid += t.amount;
+    }
+    if (bal <= 0.001) { lines = []; paid = 0; }
+  }
+  return { lines, paid: round2(paid) };
+}
 function balanceMessage(c) {
   const bal = customerBalance(c.id);
-  return bal > 0 ? `${c.name}፣ ያልተከፈለ ዱቤዎ ${fmtBirr(bal)} ነው። እናመሰግናለን!${msgSuffix()}` : `${c.name}፣ ምንም ያልተከፈለ ዱቤ የለብዎትም። እናመሰግናለን!${msgSuffix()}`;
+  if (!(bal > 0)) return `${c.name}፣ ምንም ያልተከፈለ ዱቤ የለብዎትም። እናመሰግናለን!${msgSuffix()}`;
+  const { lines, paid } = openTab(c);
+  const list = lines.length ? `\n${lines.join('\n')}` : '';
+  const paidLine = paid > 0 ? `\nየተከፈለ፦ ${fmtBirr(paid)}` : '';
+  return `${c.name}፣ ያልተከፈለ ዱቤዎ፦${list}${paidLine}\nቀሪ ዱቤ፦ ${fmtBirr(bal)}። እናመሰግናለን!${msgSuffix()}`;
 }
 function smsHref(phone, text) {
   const num = String(phone || '').replace(/[^\d+]/g, '');
@@ -938,7 +959,7 @@ function openSendSheet(c, text) {
 
 function itemRowHtml(it = {}) {
   return `<div class="item-row">
-    <input name="iname" list="itemList" maxlength="40" placeholder="እቃ" value="${esc(it.name || '')}" autocomplete="off">
+    <input name="iitem" type="text" maxlength="40" placeholder="እቃ" value="${esc(it.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
     <input name="iqty" type="number" inputmode="decimal" step="any" min="0" value="${it.qty ?? 1}">
     <input name="iprice" type="number" inputmode="decimal" step="any" min="0" placeholder="ዋጋ" value="${it.price ?? ''}">
     <button type="button" class="rm" aria-label="አስወግድ">✕</button>
@@ -957,7 +978,6 @@ function openTransactionForm(type) {
       <div class="items-head"><span>እቃ</span><span>ብዛት</span><span>የአንዱ ዋጋ</span><span></span></div>
       <div class="items">${itemRowHtml()}</div>
       <button type="button" class="add-row">＋ ሌላ እቃ</button>
-      <datalist id="itemList">${pickList().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
       <div class="items-total"><span>ጠቅላላ</span><span class="v" data-total>0 ብር</span></div>
       <div class="form-err" data-err></div>` : `
       <div class="field">
@@ -993,21 +1013,21 @@ function openTransactionForm(type) {
         totalEl.textContent = fmtBirr(round2(t));
       };
       const wire = (r) => {
-        const nameI = r.querySelector('[name=iname]'), priceI = r.querySelector('[name=iprice]');
+        const nameI = r.querySelector('[name=iitem]'), priceI = r.querySelector('[name=iprice]');
         r.querySelector('.rm').onclick = () => { if (rows().length > 1) r.remove(); else { nameI.value = ''; priceI.value = ''; r.querySelector('[name=iqty]').value = 1; } recalc(); };
         nameI.addEventListener('change', () => { const k = catalog()[nameI.value.trim()]; if (k && !priceI.value) priceI.value = k.price; recalc(); });
         r.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { i.classList.remove('bad'); err.textContent = ''; recalc(); }));
       };
       const addRow = (it) => { list.insertAdjacentHTML('beforeend', itemRowHtml(it)); const r = list.lastElementChild; wire(r); recalc(); return r; };
       rows().forEach(wire);
-      root.querySelector('.add-row').onclick = () => addRow().querySelector('[name=iname]').focus();
+      root.querySelector('.add-row').onclick = () => addRow().querySelector('[name=iitem]').focus();
       root.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => {
         const name = b.dataset.pick, known = catalog()[name];
-        const same = rows().find((r) => r.querySelector('[name=iname]').value.trim() === name);
+        const same = rows().find((r) => r.querySelector('[name=iitem]').value.trim() === name);
         if (same) { const q = same.querySelector('[name=iqty]'); q.value = round2((parseFloat(q.value) || 0) + 1); recalc(); return; }
-        let r = rows().find((x) => !x.querySelector('[name=iname]').value.trim());
+        let r = rows().find((x) => !x.querySelector('[name=iitem]').value.trim());
         if (!r) r = addRow();
-        r.querySelector('[name=iname]').value = name;
+        r.querySelector('[name=iitem]').value = name;
         r.querySelector('[name=iqty]').value = 1;
         if (known) r.querySelector('[name=iprice]').value = known.price; else r.querySelector('[name=iprice]').focus();
         recalc();
@@ -1015,7 +1035,7 @@ function openTransactionForm(type) {
       readItems = () => {
         const items = []; let ok = true;
         rows().forEach((r) => {
-          const n = r.querySelector('[name=iname]'), q = r.querySelector('[name=iqty]'), p = r.querySelector('[name=iprice]');
+          const n = r.querySelector('[name=iitem]'), q = r.querySelector('[name=iqty]'), p = r.querySelector('[name=iprice]');
           const name = n.value.trim(), qty = parseFloat(q.value), price = parseFloat(p.value);
           if (!name && !p.value) return; // empty row: ignore
           if (!name) { n.classList.add('bad'); ok = false; }
@@ -1024,7 +1044,7 @@ function openTransactionForm(type) {
           if (name && qty > 0 && price > 0) items.push({ name, qty: round2(qty), price: round2(price) });
         });
         if (!ok) { err.textContent = 'እባክዎ የእቃውን ስም፣ ብዛትና ዋጋ ይሙሉ።'; return null; }
-        if (!items.length) { err.textContent = 'ቢያንስ አንድ እቃ ያስገቡ።'; rows()[0].querySelector('[name=iname]').classList.add('bad'); return null; }
+        if (!items.length) { err.textContent = 'ቢያንስ አንድ እቃ ያስገቡ።'; rows()[0].querySelector('[name=iitem]').classList.add('bad'); return null; }
         return items;
       };
     } else {
