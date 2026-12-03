@@ -878,9 +878,8 @@ function shopName() { return (loadMeta().shopName || '').trim(); }
 function msgSuffix() { return shopName() ? ` — ${shopName()}` : ''; }
 function balanceLine(bal) { return bal > 0 ? `ቀሪ ዱቤ፦ ${fmtBirr(bal)}።` : 'ዱቤዎ ሙሉ በሙሉ ተከፍሏል።'; }
 function creditMessage(c, items, total) {
-  const shown = items.slice(0, 5).map((it) => `${it.name} ${it.qty}×${birr.format(it.price)}`).join('፣ ');
-  const more = items.length > 5 ? ` +${items.length - 5} ሌሎች` : '';
-  return `${c.name}፣ ዛሬ የወሰዱት ዱቤ፦ ${shown}${more}። ጠቅላላ ${fmtBirr(total)}። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!${msgSuffix()}`;
+  const lines = items.map((it) => `• ${it.name} ${it.qty} × ${birr.format(it.price)} = ${fmtBirr(it.qty * it.price)}`).join('\n');
+  return `${c.name}፣ ዛሬ የወሰዱት ዱቤ፦\n${lines}\nጠቅላላ፦ ${fmtBirr(total)}\n${balanceLine(customerBalance(c.id))} እናመሰግናለን!${msgSuffix()}`;
 }
 function paymentMessage(c, amount) {
   return `${c.name}፣ ዛሬ ${fmtBirr(amount)} ከፍለዋል። ${balanceLine(customerBalance(c.id))} እናመሰግናለን!${msgSuffix()}`;
@@ -900,7 +899,7 @@ function openSendSheet(c, text) {
   openSheet(`
     <h2>📩 ለ${esc(c.name)} ይላኩ</h2>
     ${needShop ? `<div class="field"><label>የሱቅዎ ስም (አንድ ጊዜ ብቻ)</label><input name="shop" maxlength="40" placeholder="ለምሳሌ፦ የአበበ ሱቅ"></div>` : ''}
-    <div class="field"><label>መልእክት</label><textarea class="msg-preview" maxlength="600">${esc(text)}</textarea></div>
+    <div class="field"><label>መልእክት</label><textarea class="msg-preview" maxlength="2000">${esc(text)}</textarea></div>
     <div class="send-btns">
       ${c.phone ? `<a class="send-sms" data-send="sms">💬 በSMS ላክ · ${esc(c.phone)}</a>` : ''}
       <a class="send-tg" data-send="tg" target="_blank" rel="noopener">✈️ በቴሌግራም ላክ</a>
