@@ -1590,7 +1590,27 @@ window.addEventListener('online', sendUsage);
 
 /* ================= PWA ================= */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A new release installs in the background while the app is open. When it takes over, switch to it
+  // right away, but only at a calm moment: on the customer list with no form, menu or undo note open
+  // and nothing typed in the search box. Otherwise wait until the shop owner is back on the list.
+  // Everything saved is in localStorage, so reloading never loses data.
+  let hadSW = !!navigator.serviceWorker.controller, updateReady = false;
+  const calm = () => state.view === 'home' && !state.search && !document.querySelector('.sheet-backdrop, .toast')
+    && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+  const applyUpdate = () => { if (updateReady && calm()) { updateReady = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW) { hadSW = true; return; } // very first install: this page is already the newest version
+    updateReady = true;
+    applyUpdate();
+    setInterval(applyUpdate, 1000);
+  });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    // An app left open in the background checks for a new release when it comes back to the front.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      applyUpdate();
+    });
+  }).catch(() => {});
 }
 </script>
 </body>
