@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a2317">
+<meta name="app-version" content="__VERSION__">
 <title>Yesefer Suq</title>
 <meta name="apple-mobile-web-app-title" content="ሰፈር ሱቅ">
 <meta name="application-name" content="ሰፈር ሱቅ">
@@ -14,6 +15,9 @@
   @font-face { font-family: 'Noto Sans Ethiopic'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/sans-latin.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
   @font-face { font-family: 'Noto Serif Ethiopic'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/serif-ethiopic-700.woff2) format('woff2'); unicode-range: U+030E,U+1200-1399,U+2D80-2DDE,U+AB01-AB2E,U+1E7E0-1E7E6,U+1E7E8-1E7EB,U+1E7ED-1E7EE,U+1E7F0-1E7FE; }
   @font-face { font-family: 'Noto Serif Ethiopic'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/serif-latin-700.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+.staging-pill { position: fixed; left: 8px; bottom: 8px; z-index: 9999; pointer-events: none; background: #b3261e; color: #fff;
+  font: 600 11px/1 sans-serif; padding: 5px 9px; border-radius: 99px; opacity: .9; }
+.app-ver { text-align: center; font-size: 12px; opacity: .55; margin: 14px 0 0; }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -582,6 +586,9 @@ function todayEthiopian() {
 /* ================= Storage ================= */
 
 const STORE_KEY = 'shemsu-data-v1';
+const APP_VERSION = document.querySelector('meta[name=app-version]').content; // stamped by scripts/build.sh
+const IS_STAGING = /\.pages\.dev$/.test(location.hostname); // preview copies, never the real shop
+if (IS_STAGING) document.body.insertAdjacentHTML('beforeend', `<div class="staging-pill">የሙከራ ቅጂ · STAGING · ${APP_VERSION}</div>`);
 
 function loadData() {
   try {
@@ -1155,6 +1162,7 @@ function openMenu() {
       <span class="mi-icon">📂</span>
       <span>ከመጠባበቂያ መልስ<span class="mi-sub">የተቀመጠ ፋይል መልሰው ይጫኑ</span></span>
     </button>
+    <p class="app-ver">ስሪት ${esc(APP_VERSION)}</p>
   `, (root) => {
     root.querySelector('[data-shop]').onclick = () => {
       openSheet(`<h2>🏪 የሱቅ ስም</h2>
@@ -1185,6 +1193,7 @@ document.getElementById('importFile').addEventListener('change', (e) => {
     try {
       const data = JSON.parse(reader.result);
       if (!Array.isArray(data.customers) || !Array.isArray(data.transactions)) throw new Error('bad shape');
+      try { localStorage.setItem(STORE_KEY + '-before-restore', JSON.stringify(db)); } catch {} // safety copy
       db = data;
       saveData();
       state.view = 'home';

@@ -15,11 +15,11 @@ A simple, offline-first app for Ethiopian small shop owners (ሱቅ በደረቴ
 
 ## Running it
 
-Open `index.html` directly in a browser, or serve the folder for full PWA/offline support:
+Live at **https://sefersuq.com**. Changes go live only through a pull request; see [RELEASING.md](RELEASING.md).
 
 ```sh
-python3 -m http.server 8080
-# then open http://localhost:8080
+npm run serve      # builds _site/ and serves it at http://localhost:8765/
+npm test           # every test, same as CI
 ```
 
 On a phone, open the URL in Chrome and choose **"Add to Home Screen"** to install it like a native app.
