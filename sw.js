@@ -1,6 +1,7 @@
 // Offline-first service worker: cache the app shell, serve from cache, refresh in background.
-const CACHE = 'shemsu-v20';
-const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg'];
+const CACHE = 'shemsu-v21';
+const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg',
+  'fonts/sans-ethiopic.woff2', 'fonts/sans-latin.woff2', 'fonts/serif-ethiopic-700.woff2', 'fonts/serif-latin-700.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));
@@ -17,13 +18,16 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return; // only our own files
+  const isPage = e.request.mode === 'navigate';
   e.respondWith(
-    caches.match(e.request).then((cached) => {
+    // Pages: ignore ?query so links like /?v=2 still open instantly from cache.
+    caches.match(isPage ? './' : e.request, { ignoreSearch: isPage }).then((cached) => {
       const fetched = fetch(e.request, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
+            caches.open(CACHE).then((c) => c.put(isPage ? './' : e.request, copy));
           }
           return res;
         })
