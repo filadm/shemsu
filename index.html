@@ -595,6 +595,7 @@ const IS_STAGING = /\.pages\.dev$/.test(location.hostname); // preview copies, n
    when online, only from the real site (sefersuq.com). Can be turned off in the ☰ menu. */
 const IS_PROD = location.hostname === 'sefersuq.com';
 const USAGE_KEY = 'shemsu-usage-v1';
+const SHOW_USAGE_SETTING = false; // ☰ note + on/off switch hidden for now (Filmon, 2026-12-04); set true to bring it back. A saved "off" is still honored.
 const USAGE_URL = 'https://api.sefersuq.com/v1/usage';
 const CF_BEACON_TOKEN = '25fcbb018e9b41cf9b5863973b7c7076'; // Cloudflare Web Analytics (cookieless page views)
 function loadUsage() { try { return JSON.parse(localStorage.getItem(USAGE_KEY)) || {}; } catch { return {}; } }
@@ -1209,10 +1210,10 @@ function openMenu() {
       <span class="mi-icon">📂</span>
       <span>ከመጠባበቂያ መልስ<span class="mi-sub">የተቀመጠ ፋይል መልሰው ይጫኑ</span></span>
     </button>
-    <button class="menu-item" data-usage>
+    ${SHOW_USAGE_SETTING ? `<button class="menu-item" data-usage>
       <span class="mi-icon">📊</span>
       <span>ስም-አልባ የአጠቃቀም ቁጥሮች፦ <b>${loadUsage().off ? 'ጠፍቷል' : 'በርቷል'}</b><span class="mi-sub">ስንት ደንበኛ፣ ዱቤና ክፍያ እንደተመዘገበ ቁጥር ብቻ፣ በቀን አንድ ጊዜ ይላካል። ስም፣ ስልክ ወይም የብር መጠን በፍጹም አይላክም። ለማጥፋት/ለማብራት ይንኩ።</span></span>
-    </button>
+    </button>` : ''}
     <p class="app-ver">ስሪት ${esc(APP_VERSION)}</p>
   `, (root) => {
     root.querySelector('[data-shop]').onclick = () => {
@@ -1228,7 +1229,7 @@ function openMenu() {
       downloadBackup();
       render();
     };
-    root.querySelector('[data-usage]').onclick = () => {
+    if (SHOW_USAGE_SETTING) root.querySelector('[data-usage]').onclick = () => {
       const u = loadUsage();
       u.off = !u.off;
       if (u.off) delete u.c; // nothing kept for sending

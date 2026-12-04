@@ -1,6 +1,6 @@
 # Usage counts collector (Cloudflare)
 
-What the app sends (at most once a day, only from https://sefersuq.com, only if not turned off in ☰):
+What the app sends (at most once a day, only from https://sefersuq.com, unless turned off). The ☰ on/off setting is hidden for now (`SHOW_USAGE_SETTING = false` in index.html, set true to bring it back); a phone that already chose "off" stays off.
 
 ```json
 {"v":"ab12cd3","c":{"open_app":4,"cust":1,"debt":7,"pay":3,"send":2,"backup":1}}

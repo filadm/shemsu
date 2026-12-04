@@ -58,13 +58,11 @@ const ok = (name, cond, extra = '') => { if (!cond) fails++; console.log(`${cond
   await p.evaluate(() => { const u = JSON.parse(localStorage.getItem('shemsu-usage-v1')); u.sent = Date.now() - 25 * 3600e3; localStorage.setItem('shemsu-usage-v1', JSON.stringify(u)); });
   await p.reload(); await p.waitForTimeout(3500);
   ok('next day sends again (only the new opens)', posts.length === 2 && JSON.parse(posts[1].body).c.open_web === 2, posts[1] && posts[1].body);
-  // Turn off in the menu
+  // The ☰ setting is hidden for now (SHOW_USAGE_SETTING = false); an "off" saved earlier is still honored.
   await p.click('[data-action=menu]');
-  ok('menu explains the counts', /ስም፣ ስልክ ወይም የብር መጠን በፍጹም አይላክም/.test(await p.locator('[data-usage]').innerText()));
-  await p.click('[data-usage]');
-  await p.click('[data-action=menu]');
-  ok('menu shows counts are off', /ጠፍቷል/.test(await p.locator('[data-usage]').innerText()));
+  ok('menu has no usage-counts setting (hidden for now)', (await p.locator('[data-usage]').count()) === 0 && /ስሪት/.test(await p.locator('.sheet').innerText()));
   await p.click('.sheet-backdrop', { position: { x: 5, y: 5 } }).catch(() => {});
+  await p.evaluate(() => localStorage.setItem('shemsu-usage-v1', JSON.stringify({ off: true })));
   await p.evaluate(() => { const u = JSON.parse(localStorage.getItem('shemsu-usage-v1')); u.sent = 0; localStorage.setItem('shemsu-usage-v1', JSON.stringify(u)); });
   const before = [posts.length, beacons.length];
   await p.reload(); await p.waitForTimeout(3500);

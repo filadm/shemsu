@@ -31,11 +31,15 @@ const ok = (name, cond, extra = '') => { if (!cond) fails++; console.log(`${cond
   await p.reload();
   // The new service worker installs in the background and clears the old cache when it activates.
   for (let t = 0; t < 40; t++) {
-    const k = await p.evaluate(() => caches.keys());
+    // Releases with auto-update reload the page by themselves when the new version takes over,
+    // so a check can land mid-navigation: treat that as "not yet" and look again.
+    const k = await p.evaluate(() => caches.keys()).catch(() => []);
     if (process.env.DEBUG) console.log('  caches:', JSON.stringify(k));
     if (k.includes(newCache) && !k.includes(oldCache)) break;
     await p.waitForTimeout(500);
   }
+  await p.waitForLoadState('load');
+  await p.waitForTimeout(1500); // let a self-reload by the old page finish before we reload
   await p.reload();
   const keys = await p.evaluate(() => caches.keys());
   ok('new version took over, old cache removed', keys.includes(newCache) && !keys.includes(oldCache), JSON.stringify(keys));
