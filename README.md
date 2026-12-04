@@ -24,6 +24,12 @@ npm test           # every test, same as CI
 
 On a phone, open the URL in Chrome and choose **"Add to Home Screen"** to install it like a native app.
 
+## Usage numbers
+
+- Visits: Cloudflare Web Analytics (cookieless).
+- Anonymous usage counts (customers / ዱቤ / payments added, app opens), sent at most once a day, never any
+  names, phones or amounts; the shop owner can turn them off in ☰. Details and how to see totals: [worker/README.md](worker/README.md).
+
 ## Itemized ዱቤ and receipts
 
 - Every ዱቤ is a list of items (item, quantity, unit price); the total is calculated from the list.

@@ -588,6 +588,50 @@ function todayEthiopian() {
 const STORE_KEY = 'shemsu-data-v1';
 const APP_VERSION = document.querySelector('meta[name=app-version]').content; // stamped by scripts/build.sh
 const IS_STAGING = /\.pages\.dev$/.test(location.hostname); // preview copies, never the real shop
+
+/* ---------- Anonymous usage counts ----------
+   Counts only (how many customers/ዱቤ/payments were added, how often the app was opened).
+   Never names, phones, amounts, items or any ID. Kept on the phone and sent at most once a day,
+   when online, only from the real site (sefersuq.com). Can be turned off in the ☰ menu. */
+const IS_PROD = location.hostname === 'sefersuq.com';
+const USAGE_KEY = 'shemsu-usage-v1';
+const USAGE_URL = 'https://api.sefersuq.com/v1/usage';
+const CF_BEACON_TOKEN = '25fcbb018e9b41cf9b5863973b7c7076'; // Cloudflare Web Analytics (cookieless page views)
+function loadUsage() { try { return JSON.parse(localStorage.getItem(USAGE_KEY)) || {}; } catch { return {}; } }
+function saveUsage(u) { try { localStorage.setItem(USAGE_KEY, JSON.stringify(u)); } catch {} }
+function countUse(event) {
+  const u = loadUsage();
+  if (u.off) return;
+  u.c = u.c || {};
+  u.c[event] = (u.c[event] || 0) + 1;
+  saveUsage(u);
+}
+async function sendUsage() {
+  const u = loadUsage();
+  if (!IS_PROD || u.off || !navigator.onLine || !u.c) return;
+  if (Date.now() - (u.sent || 0) < 20 * 3600e3) return; // about once a day
+  const c = {};
+  for (const [k, n] of Object.entries(u.c)) if (n > 0) c[k] = n;
+  if (!Object.keys(c).length) return;
+  try {
+    const res = await fetch(USAGE_URL, { method: 'POST', body: JSON.stringify({ v: APP_VERSION, c }),
+      headers: { 'Content-Type': 'text/plain' }, credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true });
+    if (!res.ok) return;
+    const now = loadUsage(); now.c = now.c || {};
+    for (const k in c) now.c[k] = Math.max(0, (now.c[k] || 0) - c[k]);
+    now.sent = Date.now();
+    saveUsage(now);
+  } catch { /* offline or blocked: try again next time */ }
+}
+function startAnalytics() {
+  if (!IS_PROD || loadUsage().off || document.querySelector('script[data-cf-beacon]')) return;
+  const s = document.createElement('script');
+  s.defer = true;
+  s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  s.setAttribute('data-cf-beacon', JSON.stringify({ token: CF_BEACON_TOKEN }));
+  document.body.appendChild(s);
+}
+
 if (IS_STAGING) document.body.insertAdjacentHTML('beforeend', `<div class="staging-pill">የሙከራ ቅጂ · STAGING · ${APP_VERSION}</div>`);
 
 function loadData() {
@@ -859,6 +903,7 @@ function openCustomerForm(existing) {
         const c = { id: uid(), name, phone, createdAt: new Date().toISOString() };
         db.customers.push(c);
         openCustomerPage(c.id, false);
+        countUse('cust');
         if (!thenCredit) toast('ደንበኛ ተጨምሯል ✓');
       }
       saveData();
@@ -960,6 +1005,7 @@ function openSendSheet(c, text) {
     update();
     root.querySelectorAll('[data-send]').forEach((a) => a.addEventListener('click', () => {
       if (shop && shop.value.trim()) saveMeta({ shopName: shop.value.trim() });
+      countUse('send');
       if (a.dataset.send === 'tg') { try { navigator.clipboard.writeText(ta.value); } catch {} }
       setTimeout(closeSheet, 300);
     }));
@@ -1082,6 +1128,7 @@ function openTransactionForm(type) {
       const txn = { id, customerId: c.id, type, amount, note, date: new Date().toISOString() };
       if (items) txn.items = items;
       db.transactions.push(txn);
+      countUse(isCredit ? 'debt' : 'pay');
       saveData();
       closeSheet();
       render();
@@ -1162,6 +1209,10 @@ function openMenu() {
       <span class="mi-icon">📂</span>
       <span>ከመጠባበቂያ መልስ<span class="mi-sub">የተቀመጠ ፋይል መልሰው ይጫኑ</span></span>
     </button>
+    <button class="menu-item" data-usage>
+      <span class="mi-icon">📊</span>
+      <span>ስም-አልባ የአጠቃቀም ቁጥሮች፦ <b>${loadUsage().off ? 'ጠፍቷል' : 'በርቷል'}</b><span class="mi-sub">ስንት ደንበኛ፣ ዱቤና ክፍያ እንደተመዘገበ ቁጥር ብቻ፣ በቀን አንድ ጊዜ ይላካል። ስም፣ ስልክ ወይም የብር መጠን በፍጹም አይላክም። ለማጥፋት/ለማብራት ይንኩ።</span></span>
+    </button>
     <p class="app-ver">ስሪት ${esc(APP_VERSION)}</p>
   `, (root) => {
     root.querySelector('[data-shop]').onclick = () => {
@@ -1176,6 +1227,14 @@ function openMenu() {
       closeSheet();
       downloadBackup();
       render();
+    };
+    root.querySelector('[data-usage]').onclick = () => {
+      const u = loadUsage();
+      u.off = !u.off;
+      if (u.off) delete u.c; // nothing kept for sending
+      saveUsage(u);
+      closeSheet();
+      toast(u.off ? 'የአጠቃቀም ቁጥሮች ጠፍተዋል' : 'የአጠቃቀም ቁጥሮች በርተዋል');
     };
     root.querySelector('[data-restore]').onclick = () => {
       closeSheet();
@@ -1199,6 +1258,7 @@ document.getElementById('importFile').addEventListener('change', (e) => {
       state.view = 'home';
       state.customerId = null;
       render();
+      countUse('restore');
       toast('መረጃ ተመልሷል ✓');
     } catch {
       toast('ፋይሉ ትክክለኛ የመጠባበቂያ ፋይል አይደለም');
@@ -1340,6 +1400,7 @@ async function downloadBackup() {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       await navigator.share({ files: [file], title: 'የሰፈር ሱቅ መጠባበቂያ' });
       saveMeta({ lastBackup: now.toISOString() });
+      countUse('backup');
       toast('መጠባበቂያ ተልኳል ✓');
       render();
       return;
@@ -1355,6 +1416,7 @@ async function downloadBackup() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   saveMeta({ lastBackup: now.toISOString() });
+  countUse('backup');
   toast('መጠባበቂያ ወርዷል ✓');
   render();
 }
@@ -1522,6 +1584,9 @@ function bindEvents() {
 
 render();
 checkStorage();
+countUse(IS_STANDALONE ? 'open_app' : 'open_web');
+setTimeout(() => { startAnalytics(); sendUsage(); }, 3000);
+window.addEventListener('online', sendUsage);
 
 /* ================= PWA ================= */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
