@@ -51,6 +51,47 @@ const ok = (name, cond, extra = '') => { if (!cond) fails++; console.log(`${cond
   await ctx.setOffline(true); await p.reload();
   ok('new version works offline', await p.locator('.customer', { hasText: 'አበበ' }).isVisible());
   await ctx.setOffline(false);
+
+  // From here on phones run a version that applies updates by itself. Ship two more releases.
+  const restamp = (tag) => { // a copy of NEW with another version id, like the next release
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rel-'));
+    fs.cpSync(NEW, dir, { recursive: true });
+    const id = `${want}${tag}`;
+    for (const f of ['sw.js', 'index.html']) {
+      const file = path.join(dir, f);
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split(want).join(id));
+    }
+    return { dir, id };
+  };
+  const shown = () => p.evaluate(() => (document.querySelector('meta[name=app-version]') || {}).content);
+  const waitShown = async (id, ms) => { for (let t = 0; t < ms / 250; t++) { if (await shown().catch(() => null) === id) return true; await p.waitForTimeout(250); } return false; };
+
+  // 1) Open the app once on the list: the new release shows up without a second open.
+  const r2 = restamp('b'); srv.root = r2.dir;
+  await p.reload();
+  ok('one open is enough: new release appears by itself', await waitShown(r2.id, 15000), await shown());
+  ok('customer still there after the automatic switch', await p.locator('.customer', { hasText: 'አበበ' }).isVisible());
+
+  // 2) A release arrives while the shop owner is typing: nothing is interrupted.
+  const r3 = restamp('c'); srv.root = r3.dir;
+  await p.click('[data-action=add-customer]');
+  await p.fill('#customerForm [name=name]', 'ከበደ');
+  await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())); // like coming back to the app
+  for (let t = 0; t < 40; t++) { if ((await p.evaluate(() => caches.keys())).some((k) => k.endsWith(r3.id))) break; await p.waitForTimeout(250); }
+  await p.waitForTimeout(2500);
+  ok('update waits while a form is open, typed text kept',
+    await p.locator('#customerForm').isVisible() && await p.inputValue('#customerForm [name=name]') === 'ከበደ' && await shown() === r2.id);
+  await p.click('#customerForm .btn-primary'); // saves, opens the new customer's page
+  await p.waitForTimeout(2000);
+  ok('update waits on a customer page too', await shown() === r2.id && await p.locator('.cust-name').isVisible());
+  await p.click('[data-action=back]');
+  await p.locator('.toast').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+  ok('back on the list: new release appears', await waitShown(r3.id, 10000), await shown());
+  const names = await p.locator('.customer .name').allInnerTexts();
+  ok('both customers kept', names.includes('አበበ') && names.includes('ከበደ'), JSON.stringify(names));
+  await ctx.setOffline(true); await p.reload();
+  ok('still works offline after automatic update', await p.locator('.customer', { hasText: 'ከበደ' }).isVisible());
+  await ctx.setOffline(false);
   ok('no JS errors', errs.length === 0, JSON.stringify(errs));
   await b.close(); srv.server.close();
   console.log(fails ? `${fails} FAILED` : 'all passed');
