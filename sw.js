@@ -1,5 +1,5 @@
 // Offline-first service worker: cache the app shell, serve from cache, refresh in background.
-const CACHE = 'shemsu-v21';
+const CACHE = 'shemsu-__VERSION__'; // stamped by scripts/build.sh on every release
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg',
   'fonts/sans-ethiopic.woff2', 'fonts/sans-latin.woff2', 'fonts/serif-ethiopic-700.woff2', 'fonts/serif-latin-700.woff2'];
 

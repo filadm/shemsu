@@ -1,0 +1,66 @@
+name: Release
+# Merging into main = putting it live at https://sefersuq.com (only if every test passes).
+# Rolling back = run this workflow by hand ("Run workflow") with an older release tag or commit.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Roll back to: a release tag (e.g. release-2026-12-04-1830-ab12cd3) or commit id. Empty = release main."
+        required: false
+        default: ""
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  test:
+    # A rollback goes to a version that already passed its tests when it shipped.
+    if: ${{ !inputs.ref }}
+    uses: ./.github/workflows/test.yml
+    with:
+      old_ref: live
+  deploy:
+    needs: test
+    if: ${{ always() && (needs.test.result == 'success' || (inputs.ref != '' && needs.test.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build the version to put live
+        id: build
+        run: |
+          REF="${{ inputs.ref }}"; [ -n "$REF" ] || REF="${{ github.sha }}"
+          SHA="$(git rev-parse "$REF^{commit}")"
+          SRC="$(mktemp -d)"; git archive "$SHA" | tar -x -C "$SRC"
+          VERSION="$SHA" sh scripts/build.sh _site "$SRC"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "short=$(echo "$SHA" | cut -c1-7)" >> "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Check the live site serves the new version
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "https://sefersuq.com/sw.js?check=$i" | grep -q "${{ steps.build.outputs.short }}"; then echo "live: ${{ steps.build.outputs.short }}"; exit 0; fi
+            sleep 10
+          done
+          echo "sefersuq.com is not serving ${{ steps.build.outputs.short }} after 5 minutes"; exit 1
+      - name: Tag the release (for rollbacks)
+        run: |
+          SHA="${{ steps.build.outputs.sha }}"
+          TAG="release-$(date -u +%Y-%m-%d-%H%M)-${{ steps.build.outputs.short }}"
+          git tag "$TAG" "$SHA" && git push origin "$TAG"
+          git tag -f live "$SHA" && git push -f origin live

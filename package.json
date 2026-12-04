@@ -1,0 +1,13 @@
+{
+  "name": "yesefer-suq",
+  "private": true,
+  "description": "Test tooling only. The app itself has no dependencies and no build step beyond scripts/build.sh.",
+  "scripts": {
+    "test": "sh tests/run-all.sh",
+    "build": "sh scripts/build.sh",
+    "serve": "sh scripts/build.sh && node tests/serve.js _site 8765"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
