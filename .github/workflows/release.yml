@@ -45,12 +45,12 @@ jobs:
           VERSION="$SHA" sh scripts/build.sh _site "$SRC"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "short=$(echo "$SHA" | cut -c1-7)" >> "$GITHUB_OUTPUT"
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Check the live site serves the new version
         run: |
           for i in $(seq 1 30); do
