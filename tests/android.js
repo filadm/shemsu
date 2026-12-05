@@ -85,10 +85,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     off = { x: X / dpr - t[0], y: Y / dpr - t[1] };
   };
   const tap = async (sel) => {
+    await sleep(300); // let Chrome finish moving the page (e.g. when the keyboard just opened)
     const r = await p.locator(sel).first().evaluate((el) => { const b = el.getBoundingClientRect(); const v = visualViewport;
       return { x: b.x + b.width / 2 - v.offsetLeft, y: b.y + b.height / 2 - v.offsetTop }; });
     await sh(`input tap ${Math.round((r.x + off.x) * dpr)} ${Math.round((r.y + off.y) * dpr)}`);
     await sleep(400);
+  };
+  // Tap a text box and make sure it really has the cursor before typing into it.
+  const tapField = async (sel) => {
+    for (let i = 0; i < 3; i++) {
+      await tap(sel);
+      if (await p.locator(sel).first().evaluate((el) => el === document.activeElement)) return true;
+      console.log(`  tap on ${sel} missed, trying again`);
+    }
+    return false;
   };
   const keyboardUp = async () => /mInputShown=true|isInputViewShown=true|mIsInputViewShown=true/.test(await sh('dumpsys input_method'));
   const waitKeyboard = async (want = true) => { for (let i = 0; i < 30; i++) { if (await keyboardUp() === want) return true; await sleep(200); } return false; };
@@ -133,7 +143,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('keyboard comes up for the name', await waitKeyboard());
     await sleep(600); await snap('keyboard-new-customer');
     await p.fill('#customerForm [name=name]', 'ሙከራ ደንበኛ'); // Amharic via the page; Android's adb can't type it
-    await tap('#customerForm [name=phone]'); await sh('input text 0911000000'); await sleep(300);
+    ok('phone box takes a tap', await tapField('#customerForm [name=phone]')); await sh('input text 0911000000'); await sleep(300);
     ok('phone typed with the keyboard', (await p.inputValue('#customerForm [name=phone]')) === '0911000000');
     let v = await inView('#customerForm .btn-primary');
     ok('"ጨምር" (add) button not hidden by the keyboard', v.ok, JSON.stringify(v));
@@ -156,9 +166,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await tap('[data-action=add-credit]');
     ok('ዱቤ form opens on a tap', await p.locator('#txnForm .item-row').isVisible());
     await p.fill('#txnForm .item-row >> nth=0 >> [name=iitem]', 'ስኳር');
-    await tap('#txnForm .item-row >> nth=0 >> [name=iqty]');
+    ok('quantity box takes a tap', await tapField('#txnForm .item-row >> nth=0 >> [name=iqty]'));
     await sh('input keyevent 67'); await sh('input text 2');
-    await tap('#txnForm .item-row >> nth=0 >> [name=iprice]');
+    ok('price box takes a tap', await tapField('#txnForm .item-row >> nth=0 >> [name=iprice]'));
     ok('keyboard comes up for the price', await waitKeyboard());
     await sh('input text 125'); await sleep(400); await snap('keyboard-debt');
     ok('price typed with the number keyboard, total = 250', /^250 ብር$/.test(await p.locator('[data-total]').innerText()), await p.locator('[data-total]').innerText());
@@ -207,6 +217,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await snap('updated-home');
 
     ok('no errors in the page', errs.length === 0, JSON.stringify(errs.slice(0, 5)));
+
+    // ---------- 6. (report only) Chrome killed seconds after a save, without leaving the app first ----------
+    for (const wait of [1000, 6000]) {
+      await open();
+      await tap('.customer >> nth=0');
+      const before = await balance();
+      await tap('[data-action=add-payment]'); await waitKeyboard(); await sh('input text 10'); await hideKeyboard();
+      await tap('#txnForm .btn-primary');
+      const after = await balance();
+      await sleep(wait);
+      await close({ home: false });
+      await open({ taps: false });
+      const kept = (await p.locator('.customer', { hasText: 'ሙከራ ደንበኛ' }).innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ');
+      console.log(`INFO  killed ${wait / 1000}s after saving a payment (${before} -> ${after}): list now shows "${kept}"`);
+    }
   } catch (e) {
     fails++; console.log('FAIL  test stopped:', e.message.split('\n')[0]);
     await snap('stopped');
