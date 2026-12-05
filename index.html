@@ -1249,11 +1249,11 @@ function openMenu() {
 
 function previewRestore(data, filename) {
   openSheet(`
-    <h2>ከመጠባበቂያ መልስ</h2>
+    <h2>መረጃው ከመጠባበቂያ ይመለስ?</h2>
     <p style="overflow-wrap:anywhere"><b>${esc(filename)}</b></p>
-    <p data-restore-preview>በፋይሉ ውስጥ፦ ${data.customers.length} ደንበኞች · ${data.transactions.length} የዱቤና ክፍያ መዝገቦች</p>
-    <p>አሁን በዚህ ስልክ ላይ፦ ${db.customers.length} ደንበኞች · ${db.transactions.length} የዱቤና ክፍያ መዝገቦች</p>
-    <p><strong>አሁን ያለው መረጃ በዚህ ፋይል ይተካል።</strong> መረጃዎቹ አይዋሃዱም። መጠባበቂያው ከተወሰደ በኋላ የጨመሩት መረጃ አይካተትም።</p>
+    <p data-restore-preview>በፋይሉ ውስጥ፦ ደንበኞች ${data.customers.length} · ዱቤና ክፍያ ${data.transactions.length}</p>
+    <p>አሁን በዚህ ስልክ ላይ፦ ደንበኞች ${db.customers.length} · ዱቤና ክፍያ ${db.transactions.length}</p>
+    <p><strong>አሁን ያለው መረጃ በሙሉ በዚህ ፋይል ይተካል።</strong> ከነባሩ ጋር አይቀላቀልም፤ መጠባበቂያው ከተወሰደ በኋላ የመዘገቡት መረጃ ይጠፋል።</p>
     <div class="sheet-actions">
       <button type="button" class="btn-cancel" data-close>ተመለስ</button>
       <button type="button" class="btn-primary red" data-confirm-restore>አዎ፣ ተካ</button>

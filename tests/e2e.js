@@ -177,7 +177,7 @@ const ok = (name, cond, extra='') => { cond ? pass++ : fail++; console.log(`${co
   await selectBackup(bpath);
   const restorePreview = p.locator('[data-restore-preview]');
   await restorePreview.waitFor({ state: 'visible' });
-  ok('restore preview shows file counts', /3 ደንበኞች.*7 የዱቤና ክፍያ/.test(await restorePreview.innerText()));
+  ok('restore preview shows file counts', /ደንበኞች 3 · ዱቤና ክፍያ 7/.test(await restorePreview.innerText()));
   ok('selecting a backup does not replace the ledger', (await currentLedger())===beforeRestore && (await p.locator('.customer').count())===2);
   await p.click('.sheet [data-close]');
   ok('cancel keeps the existing ledger', (await currentLedger())===beforeRestore && !(await restorePreview.isVisible()));
