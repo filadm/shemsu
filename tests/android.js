@@ -59,6 +59,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log('  opened:', JSON.stringify(await p.evaluate(() => ({ view: document.querySelector('.cust-name') ? 'customer' : 'home',
       customers: document.querySelectorAll('.customer').length, saved: (localStorage.getItem('shemsu-data-v1') || '').length }))));
     if (taps) await calibrate();
+    await p.evaluate(() => addEventListener('touchstart', (e) => { const t = e.touches[0];
+      window.__lastTouch = [Math.round(t.clientX), Math.round(t.clientY), `${e.target.tagName}.${e.target.className}`]; }, { capture: true, passive: true }));
   };
   // Work out where the web page sits on the screen, so taps can go through Android itself
   // (adb "input tap"). Only real taps make the on-screen keyboard come up.
@@ -96,7 +98,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 3; i++) {
       await tap(sel);
       if (await p.locator(sel).first().evaluate((el) => el === document.activeElement)) return true;
-      console.log(`  tap on ${sel} missed, trying again`);
+      console.log(`  tap on ${sel} missed:`, JSON.stringify(await p.locator(sel).first().evaluate((el) => {
+        const b = el.getBoundingClientRect(), v = visualViewport, a = document.activeElement;
+        const at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        const d = (e) => e ? `${e.tagName}.${e.className}[${e.getAttribute('name') || ''}]` : null;
+        return { rect: [b.x, b.y, b.width, b.height].map(Math.round), vv: [v.offsetTop, v.height, v.scale].map((n) => Math.round(n * 100) / 100),
+          at: d(at), active: d(a), lastTouch: window.__lastTouch };
+      })), 'offset', JSON.stringify(off));
     }
     return false;
   };
@@ -219,7 +227,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('no errors in the page', errs.length === 0, JSON.stringify(errs.slice(0, 5)));
 
     // ---------- 6. (report only) Chrome killed seconds after a save, without leaving the app first ----------
-    for (const wait of [1000, 6000]) {
+    for (const wait of [1000, 6000, 15000]) {
       await open();
       await tap('.customer >> nth=0');
       const before = await balance();
