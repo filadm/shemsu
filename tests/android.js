@@ -43,6 +43,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     p = ctx.pages()[0] || await ctx.newPage();
     errs = []; p.on('pageerror', (e) => errs.push(e.message));
     p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    p.on('crash', () => console.log('  !! the page crashed'));
+    p.on('close', () => console.log('  !! the page was closed'));
     await p.goto(BASE);
     await p.waitForSelector('h1', { timeout: 20000 });
     if (taps) await calibrate();
@@ -132,7 +134,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('amount box not hidden by the keyboard', v.ok, JSON.stringify(v));
     v = await inView('#txnForm .btn-primary');
     ok('"ክፍያ መዝግብ" (save payment) button not hidden by the keyboard', v.ok, JSON.stringify(v));
-    await hideKeyboard(); await p.click('[data-close]');
+    await hideKeyboard(); await tap('#txnForm [data-close]');
+    ok('cancel closes the payment form', await p.locator('#txnForm').count() === 0);
 
     await tap('[data-action=add-credit]');
     ok('ዱቤ form opens on a tap', await p.locator('#txnForm .item-row').isVisible());
@@ -188,6 +191,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   } catch (e) {
     fails++; console.log('FAIL  test stopped:', e.message.split('\n')[0]);
     await snap('stopped');
+    // What Android saw (Chrome crashes, activity changes) in the last moments.
+    console.log((await sh('logcat -d -t 400').catch(() => '')).split('\n')
+      .filter((l) => /chrom|ActivityTaskManager|ActivityManager|FATAL|crash|Tombstone|lowmemory|InputMethod/i.test(l)).slice(-60).join('\n'));
   } finally {
     await sh('cmd connectivity airplane-mode disable').catch(() => {});
     if (ctx) await ctx.close().catch(() => {});
