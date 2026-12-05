@@ -10,6 +10,7 @@ node tests/serve.js _site 8765 & SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 echo "== app tests (Pixel 7) =="; node tests/e2e.js http://localhost:8765/ "$OUT"
+echo "== two tabs open at once: nothing overwritten =="; node tests/multitab.js http://localhost:8765/
 echo "== real-touch swipes ==";  node tests/touch.js http://localhost:8765/
 echo "== usage counts: only counts, once a day, only on sefersuq.com =="; node tests/usage.js _site
 echo "== money adds up to the santim (weighed items, payoffs, messages) =="; node tests/money.js http://localhost:8765/

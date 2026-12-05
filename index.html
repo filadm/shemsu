@@ -647,8 +647,16 @@ function loadData() {
   return { customers: [], transactions: [] };
 }
 
-function saveData() {
-  localStorage.setItem(STORE_KEY, JSON.stringify(db));
+// Every change goes through commit(): it reads the ledger as saved right now, applies the one change
+// to that, and saves it. So when the app is open twice (two tabs, or the installed app and a browser
+// tab), a copy that has been open a while adds its entry on top of what the other saved, instead of
+// writing its old copy over it. change(d) returns false to save nothing (e.g. the customer is gone).
+function commit(change) {
+  const fresh = loadData();
+  if (change(fresh) === false) { db = fresh; return false; }
+  localStorage.setItem(STORE_KEY, JSON.stringify(fresh));
+  db = fresh;
+  return true;
 }
 
 let db = loadData();
@@ -876,10 +884,19 @@ function bindChips(root, input) {
 }
 
 function removeTxn(id) {
-  db.transactions = db.transactions.filter((t) => t.id !== id);
-  saveData();
+  commit((d) => { d.transactions = d.transactions.filter((t) => t.id !== id); });
   render();
 }
+// Put back an entry (undo a delete) unless it is already there or its customer was deleted meanwhile.
+function restoreTxn(t) {
+  commit((d) => {
+    if (d.transactions.some((x) => x.id === t.id) || !d.customers.some((c) => c.id === t.customerId)) return false;
+    d.transactions.push(t);
+  });
+  render();
+}
+// Shown in a form when, while it was open, the customer was deleted in another copy of the app.
+const GONE_MSG = 'ይህ ደንበኛ በሌላ መስኮት ተሰርዟል፤ አልተመዘገበም።';
 
 /* ---------- Customer form ---------- */
 
@@ -895,6 +912,7 @@ function openCustomerForm(existing) {
         <label>ስልክ ቁጥር (አማራጭ)</label>
         <input name="phone" type="tel" maxlength="20" value="${existing ? esc(existing.phone || '') : ''}" placeholder="09…">
       </div>
+      <div class="form-err" data-err></div>
       <div class="sheet-actions">
         <button type="button" class="btn-cancel" data-close>ተመለስ</button>
         <button type="submit" class="btn-primary">${existing ? 'አስቀምጥ' : 'ጨምር'}</button>
@@ -911,17 +929,21 @@ function openCustomerForm(existing) {
       if (!name) return;
       const phone = f.phone.value.trim();
       if (existing) {
-        existing.name = name;
-        existing.phone = phone;
+        const saved = commit((d) => {
+          const x = d.customers.find((y) => y.id === existing.id);
+          if (!x) return false;
+          x.name = name;
+          x.phone = phone;
+        });
+        if (!saved) { f.querySelector('[data-err]').textContent = GONE_MSG; render(); return; }
         toast('ተስተካክሏል ✓');
       } else {
         const c = { id: uid(), name, phone, createdAt: new Date().toISOString() };
-        db.customers.push(c);
+        commit((d) => { d.customers.push(c); });
         openCustomerPage(c.id, false);
         countUse('cust');
         if (!thenCredit) toast('ደንበኛ ተጨምሯል ✓');
       }
-      saveData();
       closeSheet();
       render();
       if (thenCredit) openTransactionForm('credit');
@@ -938,9 +960,10 @@ function pickList() {
   const used = Object.keys(cat).sort((a, b) => (cat[b].used || '').localeCompare(cat[a].used || ''));
   return [...used, ...STARTER_ITEMS.filter((n) => !cat[n])];
 }
-function rememberItems(items) {
-  const cat = catalog(), now = new Date().toISOString();
-  items.forEach((it) => { cat[it.name] = { price: it.price, used: now }; });
+function rememberItems(d, items) {
+  if (!d.items || typeof d.items !== 'object') d.items = {};
+  const now = new Date().toISOString();
+  items.forEach((it) => { d.items[it.name] = { price: it.price, used: now }; });
 }
 function itemsSummary(items) {
   return items.map((it) => `${it.name} ${it.qty}×${birr.format(it.price)}`).join('፣ ');
@@ -1065,7 +1088,8 @@ function openTransactionForm(type) {
       <div class="field">
         <label>ማስታወሻ (አማራጭ)</label>
         <input name="note" maxlength="120" placeholder="ለምሳሌ፦ በጥሬ ገንዘብ">
-      </div>`;
+      </div>
+      <div class="form-err" data-err></div>`;
   openSheet(`
     <h2>${isCredit ? '＋ ዱቤ ጨምር' : '✓ ክፍያ ተቀበል'} · ${esc(c.name)}</h2>
     <form id="txnForm" novalidate>
@@ -1125,7 +1149,16 @@ function openTransactionForm(type) {
         return items;
       };
     } else {
-      bindChips(root, root.querySelector('[name=amount]'));
+      const amountI = root.querySelector('[name=amount]');
+      bindChips(root, amountI);
+      // "Pays the full debt" uses the balance as it is now (another tab may have changed it).
+      const full = root.querySelector('[data-set]');
+      if (full) full.onclick = () => {
+        const bal = Math.max(0, customerBalance(c.id));
+        full.dataset.set = bal;
+        full.textContent = `✓ ሙሉውን ዕዳ ከፍሏል — ${fmtBirr(bal)}`;
+        amountI.value = bal;
+      };
     }
 
     form.onsubmit = (e) => {
@@ -1137,7 +1170,6 @@ function openTransactionForm(type) {
         if (!items) return;
         amount = itemsTotal(items);
         note = itemsSummary(items);
-        rememberItems(items);
       } else {
         amount = round2(parseFloat(form.amount.value));
         if (!(amount > 0)) { form.amount.classList.add('bad'); form.amount.focus(); return; }
@@ -1146,13 +1178,18 @@ function openTransactionForm(type) {
       const id = uid();
       const txn = { id, customerId: c.id, type, amount, note, date: new Date().toISOString() };
       if (items) txn.items = items;
-      db.transactions.push(txn);
+      const saved = commit((d) => {
+        if (!d.customers.some((x) => x.id === c.id)) return false; // deleted in another tab: keep the draft open
+        d.transactions.push(txn);
+        if (items) rememberItems(d, items);
+      });
+      if (!saved) { form.querySelector('[data-err]').textContent = GONE_MSG; render(); return; }
       countUse(isCredit ? 'debt' : 'pay');
-      saveData();
       closeSheet();
       render();
+      const cNow = db.customers.find((x) => x.id === c.id) || c; // latest name/phone
       if (andSend) {
-        openSendSheet(c, isCredit ? creditMessage(c, items, amount) : paymentMessage(c, amount));
+        openSendSheet(cNow, isCredit ? creditMessage(cNow, items, amount) : paymentMessage(cNow, amount));
       } else {
         toast(`${isCredit ? 'ዱቤ' : 'ክፍያ'} ${fmtBirr(amount)} ተመዝግቧል ✓`, () => { removeTxn(id); toast('ተሰርዟል'); });
       }
@@ -1179,7 +1216,7 @@ function openTxnDelete(id) {
       const copy = { ...t };
       closeSheet();
       removeTxn(id);
-      toast('ተሰርዟል', () => { db.transactions.push(copy); saveData(); render(); });
+      toast('ተሰርዟል', () => restoreTxn(copy));
     };
   });
 }
@@ -1199,9 +1236,10 @@ function openDeleteConfirm() {
   `, (root) => {
     root.querySelector('[data-close]').onclick = closeSheet;
     root.querySelector('[data-confirm]').onclick = () => {
-      db.customers = db.customers.filter((x) => x.id !== c.id);
-      db.transactions = db.transactions.filter((t) => t.customerId !== c.id);
-      saveData();
+      commit((d) => {
+        d.customers = d.customers.filter((x) => x.id !== c.id);
+        d.transactions = d.transactions.filter((t) => t.customerId !== c.id);
+      });
       closeSheet();
       state.view = 'home';
       state.customerId = null;
@@ -1262,9 +1300,12 @@ function openMenu() {
   });
 }
 
-function previewRestore(data, filename) {
+function previewRestore(data, filename, changed = false) {
+  const savedRaw = localStorage.getItem(STORE_KEY); // the ledger this preview was shown against
+  db = loadData();
   openSheet(`
     <h2>መረጃው ከመጠባበቂያ ይመለስ?</h2>
+    ${changed ? '<p class="form-err" data-restore-changed>ይህን ካዩ በኋላ በሌላ መስኮት አዲስ መረጃ ተመዝግቧል። ቁጥሮቹን እንደገና ይመልከቱ።</p>' : ''}
     <p style="overflow-wrap:anywhere"><b>${esc(filename)}</b></p>
     <p data-restore-preview>በፋይሉ ውስጥ፦ ደንበኞች ${data.customers.length} · ዱቤና ክፍያ ${data.transactions.length}</p>
     <p>አሁን በዚህ ስልክ ላይ፦ ደንበኞች ${db.customers.length} · ዱቤና ክፍያ ${db.transactions.length}</p>
@@ -1276,7 +1317,9 @@ function previewRestore(data, filename) {
   `, (root) => {
     root.querySelector('[data-close]').onclick = closeSheet;
     root.querySelector('[data-confirm-restore]').onclick = () => {
-      try { localStorage.setItem(STORE_KEY + '-before-restore', JSON.stringify(db)); } catch {} // safety copy
+      const nowRaw = localStorage.getItem(STORE_KEY);
+      if (nowRaw !== savedRaw) { previewRestore(data, filename, true); return; } // changed meanwhile: show new counts, ask again
+      try { if (nowRaw) localStorage.setItem(STORE_KEY + '-before-restore', nowRaw); } catch {} // safety copy of what was really saved
       try {
         localStorage.setItem(STORE_KEY, JSON.stringify(data));
       } catch {
@@ -1434,6 +1477,7 @@ function bindNotices() {
 }
 
 async function downloadBackup() {
+  db = loadData(); // what is saved now, including entries made in another tab
   const json = JSON.stringify(db, null, 2);
   const now = new Date();
   const name = `shemsu-backup-${now.toISOString().slice(0, 10)}.json`;
@@ -1624,6 +1668,20 @@ function bindEvents() {
     };
   }
 }
+
+// Another tab (or the installed app) saved: show its changes here too. Open forms stay as they are;
+// saving them goes through commit(), which adds to the latest ledger.
+function reloadFromStorage() {
+  db = loadData();
+  const s = document.activeElement && document.activeElement.id === 'search';
+  const pos = s ? document.activeElement.selectionStart : 0;
+  render();
+  if (s) { const s2 = app.querySelector('#search'); if (s2) { s2.focus(); s2.setSelectionRange(pos, pos); } }
+}
+window.addEventListener('storage', (e) => { if (e.key === STORE_KEY || e.key === null) reloadFromStorage(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && localStorage.getItem(STORE_KEY) !== JSON.stringify(db)) reloadFromStorage();
+});
 
 render();
 checkStorage();
