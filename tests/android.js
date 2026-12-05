@@ -29,6 +29,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log(`device: ${device.model()}  Android ${await sh('getprop ro.build.version.release')}  ` +
     `Chrome ${(await sh(`dumpsys package ${CHROME} | grep versionName | head -1`)).replace('versionName=', '')}`);
 
+  for (let i = 0; i < 60 && (await sh('getprop sys.boot_completed')) !== '1'; i++) await sleep(1000);
+  await sleep(10000); // a just-booted emulator starts lots of background apps
+  await sh('input keyevent 82').catch(() => {}); // unlock the screen
   // A clean Chrome with no saved data, like a new phone.
   await sh(`pm clear ${CHROME}`);
   await sh(`pm grant ${CHROME} android.permission.POST_NOTIFICATIONS`).catch(() => {}); // no permission pop-up over the app
@@ -53,18 +56,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // (adb "input tap"). Only real taps make the on-screen keyboard come up.
   const calibrate = async () => {
     // A see-through cover catches one tap at a known screen point, then goes away (the app never sees it).
-    await p.evaluate(() => { window.__tap = null; const d = document.createElement('div'); d.id = '__cal';
-      d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:transparent';
-      d.addEventListener('touchstart', (e) => { window.__tap = [e.touches[0].clientX, e.touches[0].clientY]; e.preventDefault(); }, { passive: false });
-      d.addEventListener('click', (e) => { e.stopPropagation(); d.remove(); }, true);
-      document.body.appendChild(d); });
+    // A just-booted emulator is busy, so a tap can get lost: try a few times.
     dpr = await p.evaluate(() => devicePixelRatio);
     const sizes = [...(await sh('wm size')).matchAll(/(\d+)x(\d+)/g)];
     const [w, h] = sizes[sizes.length - 1].slice(1).map(Number);
     const X = Math.round(w / 2), Y = Math.round(h / 2);
-    await sh(`input tap ${X} ${Y}`);
-    let t = null; for (let i = 0; i < 20 && !t; i++) { await sleep(150); t = await p.evaluate(() => window.__tap); }
-    await p.evaluate(() => { const d = document.getElementById('__cal'); if (d) d.remove(); });
+    let t = null;
+    for (let attempt = 0; attempt < 5 && !t; attempt++) {
+      await sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS').catch(() => {});
+      await p.evaluate(() => { window.__tap = null; const d = document.createElement('div'); d.id = '__cal';
+        d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:transparent';
+        d.addEventListener('touchstart', (e) => { window.__tap = [e.touches[0].clientX, e.touches[0].clientY]; e.preventDefault(); }, { passive: false });
+        document.body.appendChild(d); });
+      await sh(`input tap ${X} ${Y}`);
+      for (let i = 0; i < 20 && !t; i++) { await sleep(150); t = await p.evaluate(() => window.__tap); }
+      await p.evaluate(() => { const d = document.getElementById('__cal'); if (d) d.remove(); });
+      if (!t) { console.log('  tap not seen yet; on screen:', await sh('dumpsys window | grep -m1 mCurrentFocus')); await sleep(2000); }
+    }
     if (!t) throw new Error('could not calibrate taps');
     off = { x: X / dpr - t[0], y: Y / dpr - t[1] };
   };
