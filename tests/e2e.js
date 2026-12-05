@@ -167,15 +167,30 @@ const ok = (name, cond, extra='') => { cond ? pass++ : fail++; console.log(`${co
   // delete then restore
   await p.click('.customer >> nth=0'); await p.click('[data-action=delete-customer]'); await p.click('[data-confirm]');
   ok('delete customer (with confirm)', (await p.locator('.customer').count())===2);
-  await p.click('[data-action=menu]');
-  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-restore]')]);
-  await fc.setFiles(bpath); await p.waitForTimeout(300);
+  const selectBackup = async (file) => {
+    await p.click('[data-action=menu]');
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-restore]')]);
+    await chooser.setFiles(file);
+  };
+  const currentLedger = () => p.evaluate(() => localStorage.getItem('shemsu-data-v1'));
+  const beforeRestore = await currentLedger();
+  await selectBackup(bpath);
+  const restorePreview = p.locator('[data-restore-preview]');
+  await restorePreview.waitFor({ state: 'visible' });
+  ok('restore preview shows file counts', /ደንበኞች 3 · ዱቤና ክፍያ 7/.test(await restorePreview.innerText()));
+  ok('selecting a backup does not replace the ledger', (await currentLedger())===beforeRestore && (await p.locator('.customer').count())===2);
+  await p.click('.sheet [data-close]');
+  ok('cancel keeps the existing ledger', (await currentLedger())===beforeRestore && !(await restorePreview.isVisible()));
+  await selectBackup(bpath);
+  await p.click('[data-confirm-restore]');
   ok('restore from backup brings data back', (await p.locator('.customer').count())===3 && /270\.5/.test(await p.locator('.summary .value').first().innerText()));
+  ok('confirmed restore saves a copy of the previous ledger', (await p.evaluate(() => localStorage.getItem('shemsu-data-v1-before-restore')))===beforeRestore);
+  const afterRestore = await currentLedger();
+  ok('restored ledger matches the exported snapshot', afterRestore===JSON.stringify(bj));
   fs.writeFileSync(out+'/bad.json','{"x":1}');
-  await p.click('[data-action=menu]');
-  const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-restore]')]);
-  await fc2.setFiles(out+'/bad.json'); await p.waitForTimeout(300);
-  ok('bad backup file rejected, data kept', (await p.locator('.customer').count())===3);
+  await selectBackup(out+'/bad.json');
+  await p.getByText('ፋይሉ ትክክለኛ የመጠባበቂያ ፋይል አይደለም').waitFor({ state: 'visible' });
+  ok('bad backup file rejected, data kept', (await currentLedger())===afterRestore && !(await restorePreview.isVisible()));
   // XSS safety
   await addCust('<img src=x onerror=window.__x=1>', ''); await p.click('[data-action=back]');
   ok('names are escaped (no script injection)', !(await p.evaluate(()=>window.__x)));

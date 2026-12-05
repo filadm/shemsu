@@ -1247,6 +1247,36 @@ function openMenu() {
   });
 }
 
+function previewRestore(data, filename) {
+  openSheet(`
+    <h2>መረጃው ከመጠባበቂያ ይመለስ?</h2>
+    <p style="overflow-wrap:anywhere"><b>${esc(filename)}</b></p>
+    <p data-restore-preview>በፋይሉ ውስጥ፦ ደንበኞች ${data.customers.length} · ዱቤና ክፍያ ${data.transactions.length}</p>
+    <p>አሁን በዚህ ስልክ ላይ፦ ደንበኞች ${db.customers.length} · ዱቤና ክፍያ ${db.transactions.length}</p>
+    <p><strong>አሁን ያለው መረጃ በሙሉ በዚህ ፋይል ይተካል።</strong> ከነባሩ ጋር አይቀላቀልም፤ መጠባበቂያው ከተወሰደ በኋላ የመዘገቡት መረጃ ይጠፋል።</p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-cancel" data-close>ተመለስ</button>
+      <button type="button" class="btn-primary red" data-confirm-restore>አዎ፣ ተካ</button>
+    </div>
+  `, (root) => {
+    root.querySelector('[data-close]').onclick = closeSheet;
+    root.querySelector('[data-confirm-restore]').onclick = () => {
+      try { localStorage.setItem(STORE_KEY + '-before-restore', JSON.stringify(db)); } catch {} // safety copy
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      } catch {
+        toast('መረጃውን መመለስ አልተቻለም። ነባሩ መረጃ አልተቀየረም።');
+        return;
+      }
+      db = data;
+      closeSheet();
+      showHome();
+      countUse('restore');
+      toast('መረጃ ተመልሷል ✓');
+    };
+  });
+}
+
 document.getElementById('importFile').addEventListener('change', (e) => {
   const file = e.target.files[0];
   e.target.value = '';
@@ -1255,19 +1285,13 @@ document.getElementById('importFile').addEventListener('change', (e) => {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
-      if (!Array.isArray(data.customers) || !Array.isArray(data.transactions)) throw new Error('bad shape');
-      try { localStorage.setItem(STORE_KEY + '-before-restore', JSON.stringify(db)); } catch {} // safety copy
-      db = data;
-      saveData();
-      state.view = 'home';
-      state.customerId = null;
-      render();
-      countUse('restore');
-      toast('መረጃ ተመልሷል ✓');
+      if (!data || !Array.isArray(data.customers) || !Array.isArray(data.transactions)) throw new Error('bad shape');
+      previewRestore(data, file.name);
     } catch {
       toast('ፋይሉ ትክክለኛ የመጠባበቂያ ፋይል አይደለም');
     }
   };
+  reader.onerror = () => toast('የመጠባበቂያ ፋይሉን ማንበብ አልተቻለም።');
   reader.readAsText(file);
 });
 
