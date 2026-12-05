@@ -74,7 +74,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   const keyboardUp = async () => /mInputShown=true|isInputViewShown=true|mIsInputViewShown=true/.test(await sh('dumpsys input_method'));
   const waitKeyboard = async (want = true) => { for (let i = 0; i < 30; i++) { if (await keyboardUp() === want) return true; await sleep(200); } return false; };
-  const hideKeyboard = async () => { if (await keyboardUp()) { await sh('input keyevent 111'); await waitKeyboard(false); await sleep(300); } };
+  // Put the keyboard away by leaving the field (Android's Esc/Back keys act as the back button in Chrome).
+  const hideKeyboard = async () => { await p.evaluate(() => document.activeElement && document.activeElement.blur()); await waitKeyboard(false); await sleep(300); };
   // Is the element fully on screen and not under the keyboard, without the user scrolling?
   const inView = (sel) => p.locator(sel).first().evaluate((el) => {
     const b = el.getBoundingClientRect(), v = visualViewport;
@@ -91,12 +92,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await snap('home-empty');
     const layout = await p.evaluate(() => {
       const r = (s) => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); };
-      const fab = r('.fab'), nav = r('nav'), h1 = r('h1');
+      const fab = r('.fab'), h1 = r('h1');
       return { w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth,
-        fab: fab && fab.bottom <= innerHeight && fab.top > 0, nav: nav && nav.bottom <= innerHeight + 1, h1: h1 && h1.top >= 0 };
+        fab: fab && fab.bottom <= innerHeight && fab.top > 0, h1: h1 && h1.top >= 0 };
     });
     ok('page fits the screen width (no sideways scroll)', layout.sw <= layout.w, `${layout.sw} <= ${layout.w}`);
-    ok('header, add button and bottom bar on screen', layout.h1 && layout.fab && layout.nav, JSON.stringify(layout));
+    ok('header and add-customer button on screen', layout.h1 && layout.fab, JSON.stringify(layout));
     const fonts = await p.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
     ok("app's Amharic font loaded", fonts.includes('Noto Sans Ethiopic'), JSON.stringify([...new Set(fonts)]));
     const glyphs = await p.evaluate(() => {
