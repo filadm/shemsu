@@ -105,6 +105,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         return { rect: [b.x, b.y, b.width, b.height].map(Math.round), vv: [v.offsetTop, v.height, v.scale].map((n) => Math.round(n * 100) / 100),
           at: d(at), active: d(a), lastTouch: window.__lastTouch };
       })), 'offset', JSON.stringify(off));
+      // What does Android have on screen at that point?
+      const r = await p.locator(sel).first().evaluate((el) => { const b = el.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+      const X = Math.round((r[0] + off.x) * dpr), Y = Math.round((r[1] + off.y) * dpr);
+      await sh('uiautomator dump /sdcard/ui.xml').catch(() => {});
+      const xml = await sh('cat /sdcard/ui.xml').catch(() => '');
+      const hits = [...xml.matchAll(/<node [^>]*?(?:text="([^"]*)")[^>]*?(?:resource-id="([^"]*)")[^>]*?class="([^"]*)" package="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
+        .filter((m) => X >= +m[5] && X <= +m[7] && Y >= +m[6] && Y <= +m[8]).map((m) => `${m[4]}:${m[3].split('.').pop()}#${m[2]}"${m[1].slice(0, 20)}"`);
+      console.log(`    screen point ${X},${Y}; keyboard up: ${await keyboardUp()}; under it:`, hits.slice(-4).join(' | '));
+      console.log('    ', await sh('dumpsys window | grep -E "mCurrentFocus|mInputMethodWindow" | head -3'));
     }
     return false;
   };
