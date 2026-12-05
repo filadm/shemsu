@@ -39,9 +39,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   let ctx, p, errs, off = { x: 0, y: 0 }, dpr = 1;
   // "Open the app": start Chrome fresh and go to the app, the way tapping the home-screen icon does.
-  const open = async ({ taps = true } = {}) => {
+  // Leave the app the way people do (Home button), then Android kills Chrome, as it does on a busy phone.
+  const close = async ({ home = true } = {}) => {
+    if (home) { await sh('input keyevent 3'); await sleep(3000); }
     if (ctx) await ctx.close().catch(() => {});
     await sh(`am force-stop ${CHROME}`);
+    ctx = null;
+  };
+  const open = async ({ taps = true } = {}) => {
+    await close({ home: false });
     ctx = await device.launchBrowser();
     p = ctx.pages()[0] || await ctx.newPage();
     errs = []; p.on('pageerror', (e) => errs.push(e.message));
@@ -50,6 +56,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     p.on('close', () => console.log('  !! the page was closed'));
     await p.goto(BASE);
     await p.waitForSelector('h1', { timeout: 20000 });
+    console.log('  opened:', JSON.stringify(await p.evaluate(() => ({ view: document.querySelector('.cust-name') ? 'customer' : 'home',
+      customers: document.querySelectorAll('.customer').length, saved: (localStorage.getItem('shemsu-data-v1') || '').length }))));
     if (taps) await calibrate();
   };
   // Work out where the web page sits on the screen, so taps can go through Android itself
@@ -162,13 +170,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await snap('customer-250');
 
     // ---------- 3. Close the app completely and open it again: ledger still there ----------
+    await close();
     await open();
     ok('after closing Chrome: customer still on the list', await p.locator('.customer', { hasText: 'ሙከራ ደንበኛ' }).isVisible());
-    ok('after closing Chrome: balance still 250', /250/.test(await p.locator('.customer', { hasText: 'ሙከራ ደንበኛ' }).innerText()));
+    ok('after closing Chrome: balance still 250', /250/.test(await p.locator('.customer', { hasText: 'ሙከራ ደንበኛ' }).innerText({ timeout: 3000 }).catch(() => '')));
 
     // ---------- 4. Offline: no network and no server, the app still opens and saves ----------
     await sh('cmd connectivity airplane-mode enable').catch(() => {});
     adb('reverse', '--remove', `tcp:${PORT}`); // the "website" is unreachable now
+    await close();
     await open();
     await snap('offline-home');
     ok('offline: app opens with the ledger', await p.locator('.customer', { hasText: 'ሙከራ ደንበኛ' }).isVisible());
@@ -187,6 +197,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     fs.cpSync(SITE, dir, { recursive: true });
     for (const f of ['sw.js', 'index.html']) { const file = path.join(dir, f); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split(cur).join(next)); }
     srv.root = dir;
+    await close();
     await open({ taps: false });
     let shown = null;
     for (let i = 0; i < 60 && shown !== next; i++) { await sleep(500); shown = await p.evaluate(() => document.querySelector('meta[name=app-version]').content).catch(() => null); }
