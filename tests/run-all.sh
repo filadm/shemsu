@@ -13,6 +13,7 @@ echo "== app tests (Pixel 7) =="; node tests/e2e.js http://localhost:8765/ "$OUT
 echo "== two tabs open at once: nothing overwritten =="; node tests/multitab.js http://localhost:8765/
 echo "== real-touch swipes ==";  node tests/touch.js http://localhost:8765/
 echo "== usage counts: only counts, once a day, only on sefersuq.com =="; node tests/usage.js _site
+echo "== money adds up to the santim (weighed items, payoffs, messages) =="; node tests/money.js http://localhost:8765/
 echo "== swipe back / back button (Pixel 7, iPhone 14) =="; node tests/touchback.js http://localhost:8765/
 if [ "$(git rev-parse "$OLD_REF^{commit}")" = "$(git rev-parse HEAD)" ]; then
   echo "== upgrade test skipped (same version as $OLD_REF) =="
