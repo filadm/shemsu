@@ -60,6 +60,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       customers: document.querySelectorAll('.customer').length, saved: (localStorage.getItem('shemsu-data-v1') || '').length }))));
     if (taps) await calibrate();
     await p.evaluate(() => addEventListener('touchstart', (e) => { const t = e.touches[0];
+      if (!window.__first) window.__first = e.target; // the element the latest tap landed on (tap() clears it)
       window.__lastTouch = [Math.round(t.clientX), Math.round(t.clientY), `${e.target.tagName}.${e.target.className}`]; }, { capture: true, passive: true }));
   };
   // Work out where the web page sits on the screen, so taps can go through Android itself
@@ -86,12 +87,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!t) throw new Error('could not calibrate taps');
     off = { x: X / dpr - t[0], y: Y / dpr - t[1] };
   };
+  // Where the element's centre is on screen right now (in CSS px of the visible area).
+  const where = (sel) => p.locator(sel).first().evaluate((el) => { const b = el.getBoundingClientRect(); const v = visualViewport;
+    return { x: b.x + b.width / 2 - v.offsetLeft, y: b.y + b.height / 2 - v.offsetTop }; });
+  // Tap through Android. Chrome keeps moving the page for a moment after the keyboard opens (it resizes,
+  // then scrolls the focused box into view), and a tap aimed during that lands somewhere else, often on
+  // the keyboard. So: wait until the element stops moving, tap, then check the page felt the touch on
+  // that element; if not, tap again.
   const tap = async (sel) => {
-    await sleep(300); // let Chrome finish moving the page (e.g. when the keyboard just opened)
-    const r = await p.locator(sel).first().evaluate((el) => { const b = el.getBoundingClientRect(); const v = visualViewport;
-      return { x: b.x + b.width / 2 - v.offsetLeft, y: b.y + b.height / 2 - v.offsetTop }; });
-    await sh(`input tap ${Math.round((r.x + off.x) * dpr)} ${Math.round((r.y + off.y) * dpr)}`);
-    await sleep(400);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let r = await where(sel), prev = null;
+      for (let i = 0; i < 20 && !(prev && Math.abs(r.x - prev.x) < 1 && Math.abs(r.y - prev.y) < 1); i++) {
+        prev = r; await sleep(150); r = await where(sel);
+      }
+      await p.evaluate(() => { window.__first = null; });
+      await sh(`input tap ${Math.round((r.x + off.x) * dpr)} ${Math.round((r.y + off.y) * dpr)}`);
+      let hit = null;
+      for (let i = 0; i < 10 && hit === null; i++) {
+        await sleep(100);
+        hit = await p.locator(sel).first().evaluate((el) => window.__first ? el.contains(window.__first) : null).catch(() => true);
+      }
+      await sleep(300);
+      if (hit !== false && hit !== null) return; // landed (or the page changed under it, which means it did)
+      console.log(`  tap on ${sel} ${hit === null ? 'never reached the page' : 'landed on another element'}:`,
+        JSON.stringify(await p.evaluate(() => window.__lastTouch).catch(() => null)), `aimed at ${Math.round(r.x)},${Math.round(r.y)}`);
+      if (hit === false) return; // something else got the tap: tapping again could press it twice
+    }
   };
   // Tap a text box and make sure it really has the cursor before typing into it.
   const tapField = async (sel) => {
