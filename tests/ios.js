@@ -75,6 +75,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await drv.execute(() => { if (window.__errs) return; window.__errs = []; window.__seen = [];
       const d = (e) => e ? `${e.tagName}.${String(e.className).split(' ')[0]}` : '-';
       for (const t of ['touchstart', 'touchend', 'click']) addEventListener(t, (e) => { const p = e.changedTouches ? e.changedTouches[0] : e;
+        if (t === 'touchstart' && !window.__first) window.__first = e.target;
         window.__seen.push(`${t}@${Math.round(p.clientX)},${Math.round(p.clientY)}:${d(e.target)}`); if (window.__seen.length > 6) window.__seen.shift(); }, { capture: true, passive: true });
       addEventListener('error', (e) => window.__errs.push(String(e.message)));
       addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); }).catch(() => {});
@@ -157,6 +158,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await sleep(300);
       r = await rectOf(sel, i);
     }
+    // Something floating on top (the add-customer button over the list)? Scroll it out from under it.
+    const covered = await js((s, i) => { const e = document.querySelectorAll(s)[i]; const b = e.getBoundingClientRect();
+      const at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!at && !e.contains(at); }, sel, i);
+    if (covered) {
+      await js((s, i) => document.querySelectorAll(s)[i].scrollIntoView({ block: 'center' }), sel, i);
+      await sleep(400);
+      r = await rectOf(sel, i);
+    }
     return r;
   };
   // Tap an element with a real finger tap. If the page felt the touch somewhere else, learn the
@@ -175,7 +184,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       if (!seen) return; // the tap navigated (new page): it landed
       if (first) {
         const gx = +first[1], gy = +first[2];
-        const inside = gx >= r[0] && gx <= r[0] + r[2] && gy >= r[1] && gy <= r[1] + r[3];
+        const inside = await js((s, i) => !!window.__first && document.querySelectorAll(s)[i].contains(window.__first), sel, i).catch(() => true);
         if (Math.abs(gx - c[0]) > 3 || Math.abs(gy - c[1]) > 3) { off = { x: off.x + c[0] - gx, y: off.y + c[1] - gy }; console.log(`    learned: correction now ${off.x},${off.y}`); }
         if (inside) return;
       } else if (attempt === 0) {
@@ -324,10 +333,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // iOS swipe-from-the-left-edge = back: must return to the list, not leave the app.
     await native();
-    const scr = await drv.getWindowRect().catch(() => ({ width: 390, height: 844 }));
-    await drv.execute('mobile: dragFromToForDuration', { duration: 0.3, fromX: 2, fromY: Math.round(scr.height / 2), toX: Math.round(scr.width * 0.8), toY: Math.round(scr.height / 2) });
+    const scr = await drv.getWindowRect().catch(() => ({ width: 402, height: 874 }));
+    const hist0 = await js(() => [history.length, location.hash, JSON.stringify(history.state)]);
+    const y = Math.round(scr.height / 2); let st;
+    await native();
+    await drv.action('pointer', { parameters: { pointerType: 'touch' } })
+      .move({ x: 1, y }).down().pause(80).move({ x: 120, y, duration: 120 }).move({ x: Math.round(scr.width * 0.85), y, duration: 250 }).up().perform();
     await sleep(1500);
-    let st = await state().catch(() => ({}));
+    if (!web || !(await js(() => 1).catch(() => null))) await attach().catch(() => {});
+    st = await state().catch(() => ({}));
+    const hist1 = await js(() => [history.length, location.hash, JSON.stringify(history.state)]).catch(() => null);
+    console.log(`  history before ${JSON.stringify(hist0)} after ${JSON.stringify(hist1)}`);
+    await snap('after-edge-swipe');
     ok('edge swipe back: list shows, still in the app', st.view === 'home' && st.customers === 1, JSON.stringify(st));
     if (st.view !== 'home') { await open(); }
 
