@@ -36,7 +36,7 @@ jobs:
             console.log(ph.udid, v(rt).replace(/-/g, "."), ph.name);')
           read -r UDID VER NAME <<< "$PICK"
           echo "Using $NAME, iOS $VER ($UDID)"
-          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
           xcrun simctl erase "$UDID"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b

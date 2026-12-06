@@ -97,8 +97,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let wv = { x: 0, y: 0 }, off = { x: 0, y: 0 };
   const calibrate = async () => {
     await native();
-    const el = await drv.$('-ios class chain:**/XCUIElementTypeWebView');
-    wv = await el.getElementRect(el.elementId).catch(() => drv.getElementRect(el.elementId));
+    // Safari has several web views (its own UI too): the page is the biggest one on screen.
+    let best = null;
+    for (const el of await drv.$$('-ios class chain:**/XCUIElementTypeWebView')) {
+      const r = await drv.getElementRect(el.elementId).catch(() => null);
+      if (r && r.width > 0 && r.height > 0 && (!best || r.width * r.height > best.width * best.height)) best = r;
+    }
+    if (!best) throw new Error('no web view on screen');
+    wv = best;
     off = { x: 0, y: 0 };
     // A see-through cover catches one tap at a known point, then goes away (the app never sees it).
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -153,10 +159,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // Type with the on-screen keyboard into whatever has the cursor ("\b" is the delete key).
   const type = async (text) => {
     await native();
-    const f = await drv.$('-ios predicate string:hasKeyboardFocus == 1');
-    if (await f.isExisting()) return f.addValue(text);
+    const [f] = await drv.$$('-ios predicate string:hasKeyboardFocus == 1');
+    if (f) return f.addValue(text);
     for (const ch of text) { // fall back to tapping the keys one by one
-      const k = await drv.$(`-ios predicate string:type == "XCUIElementTypeKey" AND name == "${ch === '\b' ? 'delete' : ch}"`);
+      const [k] = await drv.$$(`-ios predicate string:type == "XCUIElementTypeKey" AND name ==[c] "${ch === '\b' ? 'delete' : ch}"`);
+      if (!k) throw new Error(`no key "${ch}" on the keyboard`);
       await k.click(); await sleep(80);
     }
   };
