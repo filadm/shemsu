@@ -60,12 +60,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (fn, ms = 10000, step = 250) => { const end = Date.now() + ms; let v; while (!(v = await fn().catch(() => false)) && Date.now() < end) await sleep(step); return v; };
 
   // Find Safari's tab with our app and read the page from it.
+  let visit = '';
   const attach = async () => {
     web = null;
     const found = await until(async () => {
       await native();
       const list = await drv.execute('mobile: getContexts', { waitForWebviewMs: 3000 });
-      const pages = list.filter((c) => c.id !== 'NATIVE_APP' && String(c.url || '').startsWith(BASE));
+      const pages = list.filter((c) => c.id !== 'NATIVE_APP' && String(c.url || '').startsWith(BASE + visit));
       return pages.length ? pages[pages.length - 1] : false;
     }, 40000, 1000);
     if (!found) throw new Error('could not find the app page in Safari');
@@ -97,7 +98,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const open = async () => {
     await close({ home: false });
     await sleep(1000);
-    await drv.execute('mobile: deepLink', { url: BASE, bundleId: SAFARI });
+    // Each open gets its own ?v= so we read the tab Safari is showing now, not an older tab of the app
+    // (Safari keeps those, and they don't get any taps).
+    visit = `?v=${Date.now()}`;
+    await drv.execute('mobile: deepLink', { url: BASE + visit, bundleId: SAFARI });
     await attach();
     await until(() => js(() => !!document.querySelector('h1')), 20000);
     console.log('  opened:', JSON.stringify(await state()));
@@ -127,6 +131,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const got = await until(() => js(() => window.__tap), 2000);
       await js(() => { const d = document.getElementById('__cal'); if (d) d.remove(); });
       if (got) { off = { x: off.x + want[0] - got[0], y: off.y + want[1] - got[1] }; break; }
+      if (attempt === 3) console.log('  calibration: the page never felt the tap');
     }
     console.log(`  calibration: web view ${JSON.stringify(wv)}; correction ${off.x},${off.y}; page ${JSON.stringify(await js(() => [innerWidth, innerHeight, visualViewport.offsetTop, visualViewport.scale]))}`);
   };
