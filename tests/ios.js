@@ -345,7 +345,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const hist1 = await js(() => [history.length, location.hash, JSON.stringify(history.state)]).catch(() => null);
     console.log(`  history before ${JSON.stringify(hist0)} after ${JSON.stringify(hist1)}`);
     await snap('after-edge-swipe');
-    ok('edge swipe back: list shows, still in the app', st.view === 'home' && st.customers === 1, JSON.stringify(st));
+    let how = 'edge swipe';
+    if (st.view !== 'home' && hist1 && hist1[2] === hist0[2]) {
+      // Safari did not take the swipe as "back" at all (history unchanged): the Simulator's synthetic
+      // touches often don't trigger iOS's edge gesture. Use Safari's own Back button instead: same navigation.
+      console.log('  the simulator did not turn the edge swipe into Safari "back"; using Safari\'s Back button');
+      await native();
+      const [back] = await drv.$$('-ios predicate string:type == "XCUIElementTypeButton" AND (name ==[c] "BackButton" OR label ==[c] "Back" OR name ==[c] "Back")');
+      if (back) { await back.click(); how = 'Safari Back button'; await sleep(1500); st = await state().catch(() => ({})); }
+      else console.log('  no Safari Back button found');
+    }
+    ok(`Safari back (${how}): list shows, still in the app`, st.view === 'home' && st.customers === 1, JSON.stringify(st));
     if (st.view !== 'home') { await open(); }
 
     // ---------- 3. Close Safari completely and open it again: ledger still there ----------
