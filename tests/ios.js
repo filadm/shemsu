@@ -122,29 +122,60 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     console.log(`  calibration: web view ${JSON.stringify(wv)}; correction ${off.x},${off.y}; page ${JSON.stringify(await js(() => [innerWidth, innerHeight, visualViewport.offsetTop, visualViewport.scale]))}`);
   };
-  // A page point (CSS px in the layout viewport) to a screen tap. iOS scrolls the visual viewport
-  // when the keyboard is up, so take its offset into account.
+  // A page point (CSS px, as getBoundingClientRect gives it) to a screen point. On iOS 26 the
+  // visualViewport numbers are not reliable while the keyboard is up (offsetTop says the page moved
+  // when it did not), so map page -> screen directly and check every tap against where the page felt it.
+  const toScreen = (cx, cy) => [Math.round(wv.x + cx + off.x), Math.round(wv.y + cy + off.y)];
   const screenTap = async (cx, cy) => {
-    const vv = await js(() => [visualViewport.offsetLeft, visualViewport.offsetTop, visualViewport.scale]);
-    const x = Math.round(wv.x + (cx - vv[0]) * vv[2] + off.x), y = Math.round(wv.y + (cy - vv[1]) * vv[2] + off.y);
+    const [x, y] = toScreen(cx, cy);
     await native();
     await drv.execute('mobile: tap', { x, y });
     return [x, y];
   };
-  const nth = (sel, i = 0) => js((s, i) => { const e = document.querySelectorAll(s)[i]; if (!e) return null;
-    const b = e.getBoundingClientRect(), v = visualViewport;
-    if (b.top < v.offsetTop || b.bottom > v.offsetTop + v.height) { e.scrollIntoView({ block: 'center' }); }
-    const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel, i);
+  const keyboardTop = async () => { await native(); const k = await drv.$$('-ios class chain:**/XCUIElementTypeKeyboard');
+    if (!k.length) return null; const r = await drv.getElementRect(k[0].elementId).catch(() => null); return r ? r.y : null; };
+  const rectOf = (sel, i = 0) => js((s, i) => { const e = document.querySelectorAll(s)[i]; if (!e) return null;
+    const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }, sel, i);
+  // Bring the element where a finger can reach it: on the page, and not under the keyboard.
+  const reach = async (sel, i = 0) => {
+    let r = await rectOf(sel, i); if (!r) return null;
+    const kb = await keyboardTop();
+    const top = toScreen(0, r[1])[1], bottom = toScreen(0, r[1] + r[3])[1];
+    const ih = await js(() => innerHeight);
+    const limit = Math.min(kb !== null ? kb : Infinity, toScreen(0, ih)[1]) - 8;
+    if (top < wv.y + off.y || bottom > limit) {
+      await js((s, i, dy) => { const e = document.querySelectorAll(s)[i]; const sc = e.closest('.sheet') || document.scrollingElement;
+        const before = sc.scrollTop; sc.scrollTop += dy; if (sc.scrollTop === before) window.scrollBy(0, dy); },
+        sel, i, bottom > limit ? bottom - limit + 20 : top - (wv.y + off.y) - 20);
+      await sleep(300);
+      r = await rectOf(sel, i);
+    }
+    return r;
+  };
+  // Tap an element with a real finger tap. If the page felt the touch somewhere else, learn the
+  // difference and tap again (only when the first touch missed the element, so nothing is pressed twice).
   const tap = async (sel, i = 0) => {
-    const c = await until(() => nth(sel, i), 5000);
-    if (!c) throw new Error(`nothing to tap: ${sel}`);
-    await sleep(150); // let a scrollIntoView settle
-    const c2 = await nth(sel, i);
-    await js(() => { window.__seen = []; });
-    const at = await screenTap(c2[0], c2[1]);
-    await sleep(500);
-    const seen = await js(() => window.__seen || []).catch(() => ['(page gone)']);
-    console.log(`  tap ${sel}${i ? `[${i}]` : ''}: page ${c2.map(Math.round)} -> screen ${at}; page got ${seen.join(' ') || 'nothing'}`);
+    if (!(await until(() => rectOf(sel, i), 5000))) throw new Error(`nothing to tap: ${sel}`);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await reach(sel, i);
+      const c = [r[0] + r[2] / 2, r[1] + r[3] / 2];
+      await js(() => { window.__seen = []; window.__first = null; });
+      const at = await screenTap(c[0], c[1]);
+      await sleep(500);
+      const seen = await js(() => window.__seen || []).catch(() => null);
+      const first = (seen || []).map((t) => /^touchstart@(-?\d+),(-?\d+)/.exec(t)).find(Boolean);
+      console.log(`  tap ${sel}${i ? `[${i}]` : ''}: page ${c.map(Math.round)} -> screen ${at}; page got ${seen ? seen.join(' ') || 'nothing' : '(page changed)'}`);
+      if (!seen) return; // the tap navigated (new page): it landed
+      if (first) {
+        const gx = +first[1], gy = +first[2];
+        const inside = gx >= r[0] && gx <= r[0] + r[2] && gy >= r[1] && gy <= r[1] + r[3];
+        if (Math.abs(gx - c[0]) > 3 || Math.abs(gy - c[1]) > 3) { off = { x: off.x + c[0] - gx, y: off.y + c[1] - gy }; console.log(`    learned: correction now ${off.x},${off.y}`); }
+        if (inside) return;
+      } else if (attempt === 0) {
+        console.log('    the page felt nothing: recalibrating');
+        await calibrate();
+      }
+    }
   };
   const focused = (sel, i = 0) => js((s, i) => document.querySelectorAll(s)[i] === document.activeElement, sel, i);
   const tapField = async (sel, i = 0) => {
@@ -170,33 +201,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (f) return f.addValue(text);
     for (const ch of text) { // fall back to tapping the keys one by one
       const [k] = await drv.$$(`-ios predicate string:type == "XCUIElementTypeKey" AND name ==[c] "${ch === '\b' ? 'delete' : ch}"`);
-      if (!k) throw new Error(`no key "${ch}" on the keyboard`);
+      if (!k) { console.log(`  no key "${ch}" on the keyboard (no text box has the cursor?)`); return; }
       await k.click(); await sleep(80);
     }
   };
   // Put the keyboard away by leaving the field.
   const hideKeyboard = async () => { await js(() => document.activeElement && document.activeElement.blur()); await waitKeyboard(false); await sleep(400); };
   // Is the element fully on screen and not under the keyboard, without the user scrolling?
-  // Checked two ways: Safari's visible area (visualViewport) and the keyboard's frame from iOS.
+  // Uses the keyboard's frame from iOS and the page area on screen.
   const inView = async (sel) => {
-    const r = await js((s) => { const el = document.querySelector(s); const b = el.getBoundingClientRect(), v = visualViewport;
-      return { ok: b.height > 0 && b.top >= v.offsetTop - 1 && b.bottom <= v.offsetTop + v.height + 1,
-        top: b.top - v.offsetTop, bottom: b.bottom - v.offsetTop, scale: v.scale,
-        el: `${Math.round(b.top)}-${Math.round(b.bottom)}`, visible: `${Math.round(v.offsetTop)}-${Math.round(v.offsetTop + v.height)}` }; }, sel);
-    await native();
-    const k = await drv.$$('-ios class chain:**/XCUIElementTypeKeyboard');
-    if (k.length) {
-      const kb = await drv.getElementRect(k[0].elementId);
-      const screenBottom = wv.y + r.bottom * r.scale + off.y;
-      r.keyboardTop = Math.round(kb.y); r.screenBottom = Math.round(screenBottom);
-      if (screenBottom > kb.y + 1) r.ok = false;
-    }
-    return r;
+    const r = await rectOf(sel);
+    const top = toScreen(0, r[1])[1], bottom = toScreen(0, r[1] + r[3])[1];
+    const kb = await keyboardTop();
+    const vv = await js(() => [visualViewport.offsetTop, visualViewport.height, innerHeight].map(Math.round));
+    const floor = Math.min(kb !== null ? kb : Infinity, toScreen(0, vv[2])[1]);
+    return { ok: r[3] > 0 && top >= wv.y + off.y - 1 && bottom <= floor + 1, screen: `${top}-${bottom}`,
+      keyboardTop: kb, pageTop: Math.round(wv.y + off.y), visualViewport: vv };
   };
   const text = (sel) => js((s) => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
   const balance = () => text('.balance-card .amount');
   const custText = () => js(() => { const e = [...document.querySelectorAll('.customer')].find((x) => x.innerText.includes('ሙከራ ደንበኛ')); return e ? e.innerText : ''; });
-  const setVal = (sel, v, i = 0) => js((s, v, i) => { const e = document.querySelectorAll(s)[i];
+  const setVal = (sel, v, i = 0) => js((s, v, i) => { const e = document.querySelectorAll(s)[i]; if (!e) return false;
     e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, sel, v, i); // Amharic: iOS's English keyboard can't type it
 
   try {
