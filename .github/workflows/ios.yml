@@ -1,0 +1,67 @@
+name: iOS
+# Smoke test in real Mobile Safari on an iPhone Simulator: layout and Amharic fonts, the on-screen
+# keyboard, closing and reopening Safari, no network, picking up a new release. See tests/ios.js.
+# Advisory for now: it is not a required check, so a flaky simulator never blocks a release.
+on:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sh scripts/build.sh _site
+      - name: Install Appium (drives Safari through iOS's own test tools)
+        run: |
+          npm install --no-save --no-audit --no-fund webdriverio@10.2.0
+          npm install -g --no-audit --no-fund appium@4.0.2
+          appium driver install xcuitest@13.8.6
+      - name: Get a prebuilt WebDriverAgent (saves ~8 min of building it; if it fails, Appium builds it)
+        run: |
+          appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda" || exit 0
+          APP="$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name 'WebDriverAgentRunner-Runner.app' | head -1)"
+          echo "prebuilt WDA: ${APP:-none}"
+          [ -n "$APP" ] && echo "WDA_APP=$APP" >> "$GITHUB_ENV" || true
+      - name: Pick and boot a fresh iPhone simulator (newest iOS on this runner)
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes available
+          PICK=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const v = (k) => k.split("iOS-")[1];
+            const rt = Object.keys(d).filter((k) => /iOS-\d/.test(k) && d[k].length)
+              .sort((a, b) => v(a).localeCompare(v(b), "en", { numeric: true })).pop();
+            const ph = d[rt].filter((x) => /^iPhone \d+$/.test(x.name)).pop() || d[rt].find((x) => /iPhone/.test(x.name));
+            console.log(ph.udid, v(rt).replace(/-/g, "."), ph.name);')
+          read -r UDID VER NAME <<< "$PICK"
+          echo "Using $NAME, iOS $VER ($UDID)"
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
+          xcrun simctl erase "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          echo "IOS_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "IOS_VERSION=$VER" >> "$GITHUB_ENV"
+      - name: Start Appium
+        run: |
+          mkdir -p test-results/ios
+          nohup appium --log test-results/ios/appium.log --log-timestamp --relaxed-security > /dev/null 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4723/status >/dev/null && break; sleep 1; done
+          curl -s http://127.0.0.1:4723/status
+      - name: Run the app in Safari on iPhone
+        run: node tests/ios.js _site test-results/ios
+      - name: Appium log (last lines)
+        if: failure()
+        run: tail -n 150 test-results/ios/appium.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screens
+          path: test-results/ios/
+          retention-days: 14
