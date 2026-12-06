@@ -65,7 +65,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     web = found.id;
     await use(web);
     current = web;
-    await drv.execute(() => { if (window.__errs) return; window.__errs = [];
+    await drv.execute(() => { if (window.__errs) return; window.__errs = []; window.__seen = [];
+      const d = (e) => e ? `${e.tagName}.${String(e.className).split(' ')[0]}` : '-';
+      for (const t of ['touchstart', 'touchend', 'click']) addEventListener(t, (e) => { const p = e.changedTouches ? e.changedTouches[0] : e;
+        window.__seen.push(`${t}@${Math.round(p.clientX)},${Math.round(p.clientY)}:${d(e.target)}`); if (window.__seen.length > 6) window.__seen.shift(); }, { capture: true, passive: true });
       addEventListener('error', (e) => window.__errs.push(String(e.message)));
       addEventListener('unhandledrejection', (e) => window.__errs.push(String(e.reason))); }).catch(() => {});
   };
@@ -117,7 +120,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await js(() => { const d = document.getElementById('__cal'); if (d) d.remove(); });
       if (got) { off = { x: off.x + want[0] - got[0], y: off.y + want[1] - got[1] }; break; }
     }
-    if (Math.abs(off.x) > 2 || Math.abs(off.y) > 2) console.log(`  calibration: web view at ${wv.x},${wv.y}; correction ${off.x},${off.y}`);
+    console.log(`  calibration: web view ${JSON.stringify(wv)}; correction ${off.x},${off.y}; page ${JSON.stringify(await js(() => [innerWidth, innerHeight, visualViewport.offsetTop, visualViewport.scale]))}`);
   };
   // A page point (CSS px in the layout viewport) to a screen tap. iOS scrolls the visual viewport
   // when the keyboard is up, so take its offset into account.
@@ -126,6 +129,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const x = Math.round(wv.x + (cx - vv[0]) * vv[2] + off.x), y = Math.round(wv.y + (cy - vv[1]) * vv[2] + off.y);
     await native();
     await drv.execute('mobile: tap', { x, y });
+    return [x, y];
   };
   const nth = (sel, i = 0) => js((s, i) => { const e = document.querySelectorAll(s)[i]; if (!e) return null;
     const b = e.getBoundingClientRect(), v = visualViewport;
@@ -136,8 +140,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!c) throw new Error(`nothing to tap: ${sel}`);
     await sleep(150); // let a scrollIntoView settle
     const c2 = await nth(sel, i);
-    await screenTap(c2[0], c2[1]);
+    await js(() => { window.__seen = []; });
+    const at = await screenTap(c2[0], c2[1]);
     await sleep(500);
+    const seen = await js(() => window.__seen || []).catch(() => ['(page gone)']);
+    console.log(`  tap ${sel}${i ? `[${i}]` : ''}: page ${c2.map(Math.round)} -> screen ${at}; page got ${seen.join(' ') || 'nothing'}`);
   };
   const focused = (sel, i = 0) => js((s, i) => document.querySelectorAll(s)[i] === document.activeElement, sel, i);
   const tapField = async (sel, i = 0) => {
@@ -358,7 +365,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   } catch (e) {
     fails++; console.log('FAIL  test stopped:', e.message.split('\n')[0]);
     await snap('stopped');
-    try { await native(); fs.writeFileSync(path.join(OUT, 'screen.xml'), await drv.getPageSource()); } catch {}
+    try { // what iOS had on screen: buttons, fields and web views with their frames
+      await native(); const xml = await drv.getPageSource(); fs.writeFileSync(path.join(OUT, 'screen.xml'), xml);
+      console.log([...xml.matchAll(/<XCUIElementType(Button|TextField|WebView|Keyboard|Alert|Sheet|Other) [^>]*?(?:name="([^"]*)")?[^>]*?x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)]
+        .filter((m) => m[1] !== 'Other' || m[2]).slice(0, 50).map((m) => `    ${m[1]} "${(m[2] || '').slice(0, 30)}" ${m[3]},${m[4]} ${m[5]}x${m[6]}`).join('\n'));
+    } catch {}
   } finally {
     await drv.deleteSession().catch(() => {});
     try { srv.server.closeAllConnections(); srv.server.close(); } catch {}
