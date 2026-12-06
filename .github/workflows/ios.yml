@@ -23,6 +23,12 @@ jobs:
           npm install --no-save --no-audit --no-fund webdriverio@10.2.0
           npm install -g --no-audit --no-fund appium@4.0.2
           appium driver install xcuitest@13.8.6
+      - name: Get a prebuilt WebDriverAgent (saves ~8 min of building it; if it fails, Appium builds it)
+        run: |
+          appium driver run xcuitest download-wda -- --kind=sim --platform=iOS --outdir="$RUNNER_TEMP/wda" || exit 0
+          APP="$(find "$RUNNER_TEMP/wda" -maxdepth 3 -name 'WebDriverAgentRunner-Runner.app' | head -1)"
+          echo "prebuilt WDA: ${APP:-none}"
+          [ -n "$APP" ] && echo "WDA_APP=$APP" >> "$GITHUB_ENV" || true
       - name: Pick and boot a fresh iPhone simulator (newest iOS on this runner)
         run: |
           xcodebuild -version

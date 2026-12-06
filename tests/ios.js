@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const serverDown = async () => { srv.server.closeAllConnections(); await new Promise((r) => srv.server.close(r)); };
   const serverUp = async () => { srv = await serve(root, PORT); };
 
-  const drv = await remote({
+  const start = (prebuilt) => remote({
     hostname: APPIUM.hostname, port: +APPIUM.port, path: '/', logLevel: 'warn', connectionRetryTimeout: 600000,
     capabilities: {
       platformName: 'iOS', browserName: 'Safari',
@@ -39,8 +39,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       'appium:wdaLaunchTimeout': 300000, 'appium:wdaConnectionTimeout': 300000,
       'appium:simulatorStartupTimeout': 300000,
       'appium:webviewConnectTimeout': 30000,
+      ...(prebuilt ? { 'appium:usePreinstalledWDA': true, 'appium:prebuiltWDAPath': prebuilt } : {}),
     },
   });
+  let drv;
+  try { drv = await start(process.env.WDA_APP); } catch (e) {
+    if (!process.env.WDA_APP) throw e;
+    console.log('  prebuilt WebDriverAgent did not start, building it instead:', e.message.split('\n')[0]);
+    drv = await start(null);
+  }
 
   // ----- contexts: NATIVE_APP for taps/keyboard (iOS itself), a WEBVIEW for reading the page -----
   let current = null, web = null;
