@@ -654,9 +654,68 @@ function loadData() {
 function commit(change) {
   const fresh = loadData();
   if (change(fresh) === false) { db = fresh; return false; }
-  localStorage.setItem(STORE_KEY, JSON.stringify(fresh));
+  saveLedger(JSON.stringify(fresh));
   db = fresh;
   return true;
+}
+
+// Saving the ledger. localStorage is what every version reads, but Chrome on Android keeps recent
+// localStorage writes in memory and writes them to the phone's storage only when the app goes to the
+// background. If Chrome is killed while the app is open (phone switched off, battery dies, Android or
+// Chrome crashes), the last minutes of entries were lost. So every save is also written at once to a
+// copy in IndexedDB, which is stored right away. On opening, if localStorage holds an older ledger
+// that this copy itself wrote before, the newer copy is put back. A ledger the copy doesn't know
+// (restored from an older app version, or saved elsewhere) is never replaced.
+const SAFE_DB = 'shemsu-safe-v1';
+const ledgerHash = (raw) => { // short fingerprint of a saved ledger (cyrb53)
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < raw.length; i++) { const c = raw.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+};
+function safeStore(mode, fn) {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('no IndexedDB'));
+    const open = indexedDB.open(SAFE_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const idb = open.result;
+      let tx;
+      try { tx = idb.transaction('kv', mode, { durability: 'strict' }); } catch { tx = idb.transaction('kv', mode); }
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => { idb.close(); resolve(req && req.result); };
+      tx.onerror = tx.onabort = () => { idb.close(); reject(tx.error); };
+    };
+  });
+}
+let safeQueue = Promise.resolve(); // copies are written one after another, in save order
+function saveLedger(raw, { before = localStorage.getItem(STORE_KEY) } = {}) {
+  localStorage.setItem(STORE_KEY, raw);
+  safeQueue = safeQueue.then(() => safeStore('readwrite', (kv) => {
+    const get = kv.get('ledger');
+    get.onsuccess = () => {
+      const old = get.result || { seen: [] };
+      // Fingerprints of the ledgers this copy wrote (and the one before the first), newest last.
+      const seen = [...old.seen, ledgerHash(before || '')].filter((h, i, a) => a.lastIndexOf(h) === i).slice(-200);
+      kv.put({ raw, hash: ledgerHash(raw), seen, at: Date.now() }, 'ledger');
+    };
+  })).catch(() => {});
+}
+// On opening: put back entries that localStorage lost. Returns true if it did.
+async function recoverLedger() {
+  try {
+    const safe = await safeStore('readonly', (kv) => kv.get('ledger'));
+    if (!safe || !safe.raw) return false;
+    const now = localStorage.getItem(STORE_KEY) || '';
+    if (now === safe.raw) return false;
+    if (!safe.seen.includes(ledgerHash(now))) return false; // not an older copy of ours: leave it alone
+    const data = JSON.parse(safe.raw);
+    if (!Array.isArray(data.customers) || !Array.isArray(data.transactions)) return false;
+    localStorage.setItem(STORE_KEY, safe.raw);
+    return true;
+  } catch { return false; }
 }
 
 let db = loadData();
@@ -1321,7 +1380,7 @@ function previewRestore(data, filename, changed = false) {
       if (nowRaw !== savedRaw) { previewRestore(data, filename, true); return; } // changed meanwhile: show new counts, ask again
       try { if (nowRaw) localStorage.setItem(STORE_KEY + '-before-restore', nowRaw); } catch {} // safety copy of what was really saved
       try {
-        localStorage.setItem(STORE_KEY, JSON.stringify(data));
+        saveLedger(JSON.stringify(data), { before: nowRaw });
       } catch {
         toast('መረጃውን መመለስ አልተቻለም። ነባሩ መረጃ አልተቀየረም።');
         return;
@@ -1684,6 +1743,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 render();
+recoverLedger().then((back) => { if (back) reloadFromStorage(); });
 checkStorage();
 countUse(IS_STANDALONE ? 'open_app' : 'open_web');
 setTimeout(() => { startAnalytics(); sendUsage(); }, 3000);

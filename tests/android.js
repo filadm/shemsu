@@ -235,19 +235,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     ok('no errors in the page', errs.length === 0, JSON.stringify(errs.slice(0, 5)));
 
-    // ---------- 6. (report only) Chrome killed seconds after a save, without leaving the app first ----------
-    for (const wait of [1000, 6000, 15000]) {
+    // ---------- 6. Chrome killed seconds after a save, while the app is still open ----------
+    // (phone switched off, battery dies, Chrome crashes). Android keeps recent localStorage writes in
+    // memory until the app goes to the background; the app's IndexedDB copy must bring them back.
+    for (const wait of [1000, 6000]) {
       await open();
       await tap('.customer >> nth=0');
-      const before = await balance();
       await tap('[data-action=add-payment]'); await waitKeyboard(); await sh('input text 10'); await hideKeyboard();
       await tap('#txnForm .btn-primary');
       const after = await balance();
       await sleep(wait);
       await close({ home: false });
       await open({ taps: false });
-      const kept = (await p.locator('.customer', { hasText: 'ሙከራ ደንበኛ' }).innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ');
-      console.log(`INFO  killed ${wait / 1000}s after saving a payment (${before} -> ${after}): list now shows "${kept}"`);
+      await sleep(1000);
+      await p.locator('.customer >> nth=0').click();
+      ok(`killed ${wait / 1000}s after saving: the payment is still there (${after})`, (await balance().catch(() => '')) === after, await balance().catch(() => ''));
     }
   } catch (e) {
     fails++; console.log('FAIL  test stopped:', e.message.split('\n')[0]);
