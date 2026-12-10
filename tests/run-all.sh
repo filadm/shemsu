@@ -15,6 +15,7 @@ echo "== real-touch swipes ==";  node tests/touch.js http://localhost:8765/
 echo "== usage counts: only counts, once a day, only on sefersuq.com =="; node tests/usage.js _site
 echo "== money adds up to the santim (weighed items, payoffs, messages) =="; node tests/money.js http://localhost:8765/
 echo "== saves survive Chrome being killed (lost localStorage writes put back) =="; node tests/durable.js http://localhost:8765/
+echo "== security: page policy blocks injected script, booby-trapped backups refused =="; node tests/security.js http://localhost:8765/
 echo "== swipe back / back button (Pixel 7, iPhone 14) =="; node tests/touchback.js http://localhost:8765/
 if [ "$(git rev-parse "$OLD_REF^{commit}")" = "$(git rev-parse HEAD)" ]; then
   echo "== upgrade test skipped (same version as $OLD_REF) =="

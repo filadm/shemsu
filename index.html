@@ -2,6 +2,9 @@
 <html lang="am">
 <head>
 <meta charset="UTF-8">
+<!-- Only this page's own script (its hash is stamped by scripts/build.sh) and Cloudflare's analytics may run;
+     data may only be sent to this site, the usage counter and Cloudflare analytics. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' '__SCRIPT_HASH__' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.sefersuq.com https://cloudflareinsights.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a2317">
 <meta name="app-version" content="__VERSION__">
@@ -782,9 +785,9 @@ function renderHomeView() {
 
   const listHtml = customers.length
     ? customers.map((c) => `
-        <div class="swipe-wrap" data-swipe-cust="${c.id}">
+        <div class="swipe-wrap" data-swipe-cust="${esc(c.id)}">
         <div class="swipe-bg right">＋ ዱቤ</div><div class="swipe-bg left">ክፍያ ✓</div>
-        <button class="customer" data-open="${c.id}">
+        <button class="customer" data-open="${esc(c.id)}">
           <span class="avatar">${esc(c.name.charAt(0))}</span>
           <span class="info">
             <span class="name">${esc(c.name)}</span>
@@ -834,8 +837,8 @@ function renderCustomerView() {
 
   const txnHtml = txns.length
     ? txns.map((t) => `
-        <div class="swipe-wrap" data-swipe-txn="${t.id}"><div class="swipe-bg left del">ሰርዝ 🗑</div>
-        <button class="txn ${t.type}" data-txn="${t.id}">
+        <div class="swipe-wrap" data-swipe-txn="${esc(t.id)}"><div class="swipe-bg left del">ሰርዝ 🗑</div>
+        <button class="txn ${esc(t.type)}" data-txn="${esc(t.id)}">
           <span class="tag">${t.type === 'credit' ? '🛒' : '💵'}</span>
           <span class="txn-info">
             <span class="txn-title" style="display:block">${t.type === 'credit' ? 'ዱቤ ወስዷል' : 'ክፍያ ከፍሏል'}</span>
@@ -1119,8 +1122,8 @@ function openSendSheet(c, text) {
 function itemRowHtml(it = {}) {
   return `<div class="item-row">
     <input name="iitem" type="text" maxlength="40" placeholder="እቃ" value="${esc(it.name || '')}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
-    <input name="iqty" type="number" inputmode="decimal" step="any" min="0" value="${it.qty ?? 1}">
-    <input name="iprice" type="number" inputmode="decimal" step="any" min="0" placeholder="ዋጋ" value="${it.price ?? ''}">
+    <input name="iqty" type="number" inputmode="decimal" step="any" min="0" value="${esc(it.qty ?? 1)}">
+    <input name="iprice" type="number" inputmode="decimal" step="any" min="0" placeholder="ዋጋ" value="${esc(it.price ?? '')}">
     <button type="button" class="rm" aria-label="አስወግድ">✕</button>
   </div>`;
 }
@@ -1394,15 +1397,50 @@ function previewRestore(data, filename, changed = false) {
   });
 }
 
+// A backup file can come from anywhere (Telegram, a download), so only a file shaped exactly like
+// one this app writes is accepted: ids made of letters/digits, known entry types, real numbers and
+// dates, text where text belongs. Anything else is refused before it is shown or saved.
+function isValidBackup(data) {
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const isId = (x) => typeof x === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x);
+  const isText = (x, max) => typeof x === 'string' && x.length <= max;
+  const optText = (x, max) => x === undefined || x === null || isText(x, max);
+  const isNum = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0; // the app never saves negative amounts
+  const isDate = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(x) && !Number.isNaN(Date.parse(x));
+  if (!isObj(data) || !Array.isArray(data.customers) || !Array.isArray(data.transactions)) return false;
+  for (const c of data.customers) {
+    if (!isObj(c) || !isId(c.id) || !isText(c.name, 200) || !c.name.trim() || !optText(c.phone, 40)) return false;
+    if (c.createdAt !== undefined && !isDate(c.createdAt)) return false;
+  }
+  for (const t of data.transactions) {
+    if (!isObj(t) || !isId(t.id) || !isId(t.customerId)) return false; // an entry whose customer is gone is harmless: kept
+    if (t.type !== 'credit' && t.type !== 'payment') return false;
+    if (!isNum(t.amount) || !isDate(t.date) || !optText(t.note, 20000)) return false;
+    if (t.items !== undefined) {
+      if (!Array.isArray(t.items)) return false;
+      for (const it of t.items) if (!isObj(it) || !isText(it.name, 200) || !isNum(it.qty) || !isNum(it.price)) return false;
+    }
+  }
+  if (data.items !== undefined) {
+    if (!isObj(data.items)) return false;
+    for (const k of Object.keys(data.items)) {
+      const v = data.items[k];
+      if (k.length > 200 || !isObj(v) || !isNum(v.price) || (v.used !== undefined && !isDate(v.used))) return false;
+    }
+  }
+  return true;
+}
+
 document.getElementById('importFile').addEventListener('change', (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
+  if (file.size > 20 * 1024 * 1024) { toast('ፋይሉ ትክክለኛ የመጠባበቂያ ፋይል አይደለም'); return; } // far bigger than any real backup
   const reader = new FileReader();
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
-      if (!data || !Array.isArray(data.customers) || !Array.isArray(data.transactions)) throw new Error('bad shape');
+      if (!isValidBackup(data)) throw new Error('bad shape');
       previewRestore(data, file.name);
     } catch {
       toast('ፋይሉ ትክክለኛ የመጠባበቂያ ፋይል አይደለም');

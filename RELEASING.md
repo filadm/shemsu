@@ -44,3 +44,8 @@ npm run serve                # app at http://localhost:8765/
   without a migration and an upgrade test for it.
 - Only files listed in `scripts/build.sh` are published. Add new app files there.
 - Never load external CSS/fonts/JS that the page waits for (the app must open instantly offline).
+- Security: `index.html` has a Content-Security-Policy. Keep exactly **one** inline `<script>`
+  (`scripts/build.sh` stamps its hash into the policy) and no inline `onclick=` style handlers.
+  A new outside address the page loads from or sends to must be added to that policy.
+- Always put saved text through `esc()` when building HTML, and keep `isValidBackup()` in step with
+  any new saved field (a restored file is untrusted).
