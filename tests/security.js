@@ -62,6 +62,24 @@ const ok = (name, cond, extra = '') => { if (!cond) fails++; console.log(`${cond
   await p.waitForTimeout(400);
   ok('backup with wrong field types is refused', !(await p.locator('[data-restore-preview]').isVisible()));
 
+  // Junk dates and negative amounts are refused.
+  const junkFile = path.join(tmp, 'shemsu-backup-junk.json');
+  fs.writeFileSync(junkFile, JSON.stringify({
+    customers: [{ id: 'c1', name: 'Abebe', phone: '' }],
+    transactions: [{ id: 't1', customerId: 'c1', type: 'credit', amount: 5, date: '"><b x=1' }],
+  }));
+  await restore(junkFile);
+  await p.waitForTimeout(400);
+  ok('backup with a junk date is refused', !(await p.locator('[data-restore-preview]').isVisible()));
+  const negFile = path.join(tmp, 'shemsu-backup-neg.json');
+  fs.writeFileSync(negFile, JSON.stringify({
+    customers: [{ id: 'c1', name: 'Abebe', phone: '' }],
+    transactions: [{ id: 't1', customerId: 'c1', type: 'payment', amount: -500, date: new Date().toISOString() }],
+  }));
+  await restore(negFile);
+  await p.waitForTimeout(400);
+  ok('backup with a negative amount is refused', !(await p.locator('[data-restore-preview]').isVisible()));
+
   // A normal backup (old-style entries without items, an entry whose customer is gone) still restores.
   const goodFile = path.join(tmp, 'shemsu-backup-good.json');
   const now = new Date().toISOString();
