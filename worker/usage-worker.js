@@ -17,12 +17,15 @@ export default {
     if (text.length > 1024) return new Response('too large', { status: 413, headers: cors });
     let body;
     try { body = JSON.parse(text); } catch { return new Response('bad request', { status: 400, headers: cors }); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return new Response('bad request', { status: 400, headers: cors });
+    const c = body.c && typeof body.c === 'object' && !Array.isArray(body.c) ? body.c : {};
     const day = new Date().toISOString().slice(0, 10);
     const rows = [['reports', 1]]; // one report = one active phone that day
-    const v = String(body.v || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
+    // Only real release ids (7 hex characters), so junk reports can't fill the table with made-up rows.
+    const v = typeof body.v === 'string' && /^[0-9a-f]{7}$/.test(body.v) ? body.v : '';
     if (v) rows.push(['version_' + v, 1]);
-    for (const [event, n] of Object.entries(body.c || {})) {
-      if (EVENTS.has(event) && Number.isInteger(n) && n > 0 && n <= 10000) rows.push([event, n]);
+    for (const [event, n] of Object.entries(c)) {
+      if (EVENTS.has(event) && Number.isInteger(n) && n > 0 && n <= 1000) rows.push([event, n]);
     }
     const add = env.DB.prepare('INSERT INTO daily (day, event, n) VALUES (?1, ?2, ?3) ON CONFLICT (day, event) DO UPDATE SET n = n + excluded.n');
     await env.DB.batch(rows.map(([event, n]) => add.bind(day, event, n)));
