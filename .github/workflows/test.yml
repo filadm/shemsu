@@ -9,22 +9,28 @@ on:
         description: The version phones have now (for the upgrade test)
         type: string
         default: live
+# Read-only token: these jobs install and run test tools, which never need to change the repo.
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Run all tests
-        run: sh tests/run-all.sh "${{ inputs.old_ref || format('origin/{0}', github.base_ref || 'main') }}"
-      - uses: actions/upload-artifact@v4
+        env:
+          OLD_REF: ${{ inputs.old_ref || format('origin/{0}', github.base_ref || 'main') }}
+        run: sh tests/run-all.sh "$OLD_REF"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: test-results
