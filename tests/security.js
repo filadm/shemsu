@@ -98,6 +98,13 @@ const ok = (name, cond, extra = '') => { if (!cond) fails++; console.log(`${cond
   await p.waitForTimeout(300);
   ok('normal backup still restores', (await p.locator('.customer').count()) === 2);
 
+  // Opening one of the app's files directly (e.g. a shared link to /sw.js) must not replace the app.
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  await p.goto(new URL('sw.js', BASE).href);
+  await p.waitForTimeout(500);
+  await p.goto(BASE);
+  ok('app still opens after viewing /sw.js directly', await p.locator('[data-action=add-customer]').isVisible().catch(() => false));
+
   await b.close();
   console.log(fails ? `${fails} FAILED` : 'all passed');
   process.exit(fails ? 1 : 0);

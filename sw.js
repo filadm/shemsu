@@ -25,7 +25,8 @@ self.addEventListener('fetch', (e) => {
     caches.match(isPage ? './' : e.request, { ignoreSearch: isPage }).then((cached) => {
       const fetched = fetch(e.request, { cache: 'no-cache' })
         .then((res) => {
-          if (res.ok) {
+          // A page must be the app itself: opening e.g. /sw.js or /logo.svg as a page must not replace it.
+          if (res.ok && (!isPage || (res.headers.get('content-type') || '').includes('text/html'))) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(isPage ? './' : e.request, copy));
           }
